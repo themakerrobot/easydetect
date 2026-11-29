@@ -922,30 +922,70 @@ def _outlines(labels, image_id: int, start: int) -> list[dict]:
 
 
 def _instances(folder: Path, pictures: list[tuple[Path, object]], name: str,
-               val: set | None = None) -> Path:
+               val: set | None = None, tile: int | None = None,
+               empty: float = 0.05) -> Path:
     """A one-class layout from pictures and their instance labels, and the same
     objects as COCO polygons in ``seg-{train,val}.json`` for the mask model;
-    ``val``: the stems of the val pictures (a tenth, by default)."""
+    ``val``: the stems of the val pictures (a tenth, by default). ``tile``:
+    each picture cut into squares of that many pixels, so small objects keep
+    their size; an object goes with a square holding at least half of it, and
+    the squares with none are kept at the rate ``empty``."""
+    import cv2
+    import numpy as np
+
     val = val if val is not None else _split([p.stem for p, _ in pictures])
     seg = {s: {"images": [], "annotations": [], "categories": [{"id": 0, "name": name}]}
            for s in ("train", "val")}
     lay = Layout(folder)
-    next_id = 1
+    tiles = folder / "tiles"
+    if tile:
+        tiles.mkdir(exist_ok=True)
+
+    def starts(n: int) -> list[int]:
+        return sorted(set(list(range(0, max(n - tile, 0), tile)) + [max(n - tile, 0)]))
+
+    next_id, image_id = 1, 0
     for i, (picture, labels_of) in enumerate(sorted(pictures, key=lambda t: str(t[0]))):
         labels = labels_of() if callable(labels_of) else labels_of
         if labels is None:
             continue
         h, w = labels.shape[:2]
         split = "val" if picture.stem in val else "train"
-        anns = _outlines(labels, i, next_id)
-        next_id += len(anns) + 1
-        rows = [r for a in anns for r in [box(0, a["bbox"][0], a["bbox"][1],
-                                              a["bbox"][0] + a["bbox"][2],
-                                              a["bbox"][1] + a["bbox"][3], w, h)] if r]
-        lay.add(split, picture, rows, stem=f"{i:05d}")
-        seg[split]["images"].append({"id": i, "width": w, "height": h,
-                                     "file_name": picture.name, "path": str(picture.resolve())})
-        seg[split]["annotations"].extend(anns)
+        if tile:
+            img = cv2.imread(str(picture))
+            if img is None:
+                continue
+            whole = np.bincount(labels.ravel())
+            rng = random.Random(picture.stem)
+            parts = []
+            for y0 in starts(h):
+                for x0 in starts(w):
+                    sub = labels[y0:y0 + tile, x0:x0 + tile].copy()
+                    here = np.bincount(sub.ravel(), minlength=len(whole))
+                    for v in np.flatnonzero(here):
+                        if v and here[v] < 0.5 * whole[v]:
+                            sub[sub == v] = 0       # mostly in another square
+                    if not sub.any() and rng.random() >= empty:
+                        continue
+                    out = tiles / f"{i:05d}_{x0}_{y0}.jpg"
+                    if not out.exists():
+                        cv2.imwrite(str(out), img[y0:y0 + tile, x0:x0 + tile],
+                                    [cv2.IMWRITE_JPEG_QUALITY, 95])
+                    parts.append((out, sub))
+        else:
+            parts, image_id = [(picture, labels)], i
+        for path, part in parts:
+            ph, pw = part.shape[:2]
+            anns = _outlines(part, image_id, next_id)
+            next_id += len(anns) + 1
+            rows = [r for a in anns for r in [box(0, a["bbox"][0], a["bbox"][1],
+                                                  a["bbox"][0] + a["bbox"][2],
+                                                  a["bbox"][1] + a["bbox"][3], pw, ph)] if r]
+            lay.add(split, path, rows, stem=f"{image_id:06d}" if tile else f"{i:05d}")
+            seg[split]["images"].append({"id": image_id, "width": pw, "height": ph,
+                                         "file_name": path.name, "path": str(path.resolve())})
+            seg[split]["annotations"].extend(anns)
+            image_id += 1
     for split, d in seg.items():
         (folder / f"seg-{split}.json").write_text(json.dumps(d))
     return lay.finish([name])
@@ -1535,7 +1575,8 @@ def visa(folder: Path) -> Path:
     defect region of its masks a box and an outline, one class. Its
     supervised split (2cls_highshot: defects in train and test); its 1-class
     split has none in train, so without that file a tenth of the pictures, at
-    random, are val. A fifth of the flawless training pictures are kept."""
+    random, are val. A fifth of the flawless training pictures are kept, and
+    every picture is cut into 640 px squares (the defects keep their size)."""
     import csv
 
     import cv2
@@ -1575,7 +1616,8 @@ def visa(folder: Path) -> Path:
                 val.add(link.stem)
     if own:
         val = _split([link.stem for link, _ in pictures])
-    return _instances(folder, pictures, "defect", val=val)
+    # a defect is a few dozen pixels of a 1,000 to 1,500 px picture: 640 px squares
+    return _instances(folder, pictures, "defect", val=val, tile=640)
 
 
 def rf100vl_all(root: Path) -> Path:

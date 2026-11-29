@@ -51,7 +51,7 @@ COCO_URLS = {
 }
 COCO_TRAIN_PICTURES = 118287
 SIZES = (320, 640)
-VARIANTS = {"n": 32, "s": 16}          # batch on a 32 GB GPU
+VARIANTS = {"n": 32, "s": 16, "m": 12, "l": 8}   # batch on a 32 GB GPU
 COCO_EPOCHS, COCO_PATIENCE = 60, 12
 
 
@@ -300,6 +300,19 @@ HUB_TASKS = [
 
 
 
+#: ed-l at 640 for GPUs, beside each dataset's ed-s: the datasets with the most
+#: pictures (where a larger model gains most), smallest first so they come up
+#: early; COCO's is the package's own ed-l. Named hubl-*, apart from hub-*.
+HUB_L = ["coco", "construction-ppe", "taco", "pped", "gwhd", "loco", "boxes-on-bees",
+         "rf100vl-pig-detection", "rf100-cables-nl42k", "rf100-number-ops",
+         "rf100-underwater-objects-5v7p8", "rf100-underwater-pipes-4ng4t", "rf100-bees-jt5in",
+         "rf100-coins-1apki", "rf100-uno-deck", "rf100-brain-tumor-m2pbp", "ap10k", "ena24",
+         "rf100-paper-parts", "fashionpedia", "rf100-fish-market-ggjso", "everwatch",
+         "noaa-psnf", "armbench", "publaynet", "island-conservation", "caltech-camera-traps",
+         "fathomnet", "doclaynet", "channel-islands"]
+HUB_LARGE = [(f"hubl-{_k}-640", ["hub", _k, "640", "l"], [f"hub-{_k}-640"]) for _k in HUB_L]
+
+
 def _after_needs(steps: list, extra: list) -> list:
     """``steps`` with each of ``extra`` placed right after the last step it
     needs: a dataset's mask and keypoint models follow its detector, not the
@@ -312,7 +325,8 @@ def _after_needs(steps: list, extra: list) -> list:
 
 
 #: run only when named (--only): set aside for later, not part of a plain run
-ON_DEMAND = RF100 + DEIM + OPENIMAGES + PIBO_KD + LAB_FORM + _after_needs(HUB, HUB_TASKS)
+ON_DEMAND = (RF100 + DEIM + OPENIMAGES + PIBO_KD + LAB_FORM + _after_needs(HUB, HUB_TASKS)
+             + HUB_LARGE)
 
 
 def known_steps() -> list[tuple[str, list[str], list[str]]]:
@@ -817,14 +831,17 @@ def _hub_schedule(key: str, train: Path) -> tuple[int, int]:
     return (100, 20) if n < 5000 else (50, 10) if n < 20000 else (30, 6)
 
 
-def step_hub(root: Path, args, key: str, size: str) -> None:
-    """ed-s on one dataset at one size, then into easydetect-hub with its licence."""
+def step_hub(root: Path, args, key: str, size: str, variant: str = "s") -> None:
+    """ed-s (or ``variant``: "l" for ed-l) on one dataset at one size, then into
+    easydetect-hub with its licence."""
     from easydetect import Detector, downloads
 
     size = int(size)
     if key == "coco":                     # trained already: the package's and Pibo's
         coco_yaml = Path(args.coco).expanduser() / "data.yaml"
-        if size == 640:
+        if variant != "s":
+            weights, int8 = downloads.download_checkpoint(f"ed-{variant}"), None
+        elif size == 640:
             weights, int8 = downloads.download_checkpoint("ed-s"), None
         else:
             weights = root / "coco" / "ed-sq-320" / "weights" / "best.pt"
@@ -838,14 +855,15 @@ def step_hub(root: Path, args, key: str, size: str) -> None:
     best = root / "oi" / "ed-sq-320-oi" / "weights" / "best.pt"
     if (key, size) != ("openimages", 320) or not best.exists():
         epochs, patience = _hub_schedule(key, train)
-        project, name = root / "hub", f"{key}-s{size}"
+        project, name = root / "hub", f"{key}-{variant}{size}"
         run = project / name
         resume = (run / "weights" / "last.pt").exists()
         if run.exists() and not resume:
             shutil.rmtree(run)
         queries = 100 if size <= 320 else None
-        start = downloads.download_sized_checkpoint("ed-s", size, queries) or "ed-s"
-        batch = VARIANTS["s"]
+        start = (downloads.download_sized_checkpoint(f"ed-{variant}", size, queries)
+                 or f"ed-{variant}")
+        batch = VARIANTS.get(variant, 8)
         best = Path(Detector(str(start)).train(
             data=str(train), epochs=epochs, imgsz=size, batch=batch,
             workers=args.workers, project=str(project), name=name, resume=resume,

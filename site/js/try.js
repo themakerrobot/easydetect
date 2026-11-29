@@ -8,6 +8,7 @@ const RAW = `https://huggingface.co/${REPO}/resolve/main`;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const TASKS = ["detect", "segment", "pose"];
+const RANK = (v) => ["ed-n", "ed-s", "ed-m", "ed-l", "ed-x"].indexOf(v.model || "ed-s");
 const HEAD = { segment: "mask_decoder.onnx", pose: "pose.onnx" };
 
 const T = {
@@ -95,8 +96,8 @@ async function loadList() {
   const d = S.list.find((x) => x.id === want) || S.list.find((x) => x.id === "coco") || S.list[0];
   S.ds = d.id;
   const v = variant && d.variants.find((x) => x.name === variant.replace(/-int8$/, ""));
-  if (v) { S.task = v.task; S.size = v.imgsz; S.int8 = /-int8$/.test(variant); }
-  else { S.task = d.tasks[0]; S.size = 320; S.int8 = false; }
+  if (v) { S.task = v.task; S.size = v.imgsz; S.model = v.model || "ed-s"; S.int8 = /-int8$/.test(variant); }
+  else { S.task = d.tasks[0]; S.size = 320; S.model = "ed-s"; S.int8 = false; }
   drawHub();
   loadHub();
 }
@@ -108,7 +109,7 @@ function prettyName(id, title) {
   return title.split(" (")[0].replace(" Dataset", "");
 }
 const dataset = () => S.list.find((x) => x.id === S.ds);
-const variant = () => { const d = dataset(); return d && (d.variants.find((v) => v.task === S.task && v.imgsz === S.size) || d.variants.find((v) => v.task === S.task)); };
+const variant = () => { const d = dataset(); return d && (d.variants.find((v) => v.task === S.task && v.imgsz === S.size && (v.model || "ed-s") === (S.model || "ed-s")) || d.variants.find((v) => v.task === S.task && v.imgsz === S.size) || d.variants.find((v) => v.task === S.task)); };
 function stemOf(d, v) {
   const named = `${d.id}-${v.name}`;
   return !(v.files || []).length || v.files.some((f) => f.startsWith(named)) ? named : v.name;
@@ -128,10 +129,11 @@ function drawHub() {
   const d = dataset(); if (!d) return;
   $("tasks").innerHTML = d.tasks.length > 1 ? d.tasks.map((k) => `<button type="button" class="db${k === S.task ? " on" : ""}" data-task="${k}">${esc(t(k))}</button>`).join("") : "";
   const v = variant();
-  const sizes = d.variants.filter((x) => x.task === S.task).sort((a, b) => a.imgsz - b.imgsz);
+  const sizes = d.variants.filter((x) => x.task === S.task).sort((a, b) => a.imgsz - b.imgsz || RANK(a) - RANK(b));
   $("sizes").innerHTML = sizes.map((x) => {
     const i8 = x.score_int8 != null || x.map50_95_int8 != null;
-    return `<button type="button" class="db${x === v && !S.int8 ? " on" : ""}" data-size="${x.imgsz}">${x.imgsz} ${t("px")}</button>`
+    const label = `${x.imgsz} ${t("px")}` + (RANK(x) === 1 ? "" : ` · ${(x.model || "").slice(3).toUpperCase()}`);
+    return `<button type="button" class="db${x === v && !S.int8 ? " on" : ""}" data-size="${x.imgsz}" data-model="${x.model || "ed-s"}">${label}</button>`
       + (i8 ? `<button type="button" class="db${x === v && S.int8 ? " on" : ""}" data-size="${x.imgsz}" data-int8="1">${x.imgsz} ${t("int8")}</button>` : "");
   }).join("");
 }
@@ -375,7 +377,7 @@ $("ds").addEventListener("change", () => {
   S.int8 = false; drawHub(); loadHub();
 });
 $("tasks").addEventListener("click", (e) => { const b = e.target.closest("[data-task]"); if (!b) return; S.task = b.dataset.task; S.int8 = false; drawHub(); loadHub(); });
-$("sizes").addEventListener("click", (e) => { const b = e.target.closest("[data-size]"); if (!b) return; S.size = Number(b.dataset.size); S.int8 = !!b.dataset.int8; drawHub(); loadHub(); });
+$("sizes").addEventListener("click", (e) => { const b = e.target.closest("[data-size]"); if (!b) return; S.size = Number(b.dataset.size); S.model = b.dataset.model || "ed-s"; S.int8 = !!b.dataset.int8; drawHub(); loadHub(); });
 $("mineFiles").addEventListener("change", (e) => { addMine([...e.target.files]); e.target.value = ""; });
 $("mineTasks").addEventListener("click", (e) => { const b = e.target.closest("[data-mtask]"); if (!b) return; S.mine.task = b.dataset.mtask; drawMine(); loadMine(); });
 for (const [zone, on] of [[$("mineDrop"), (fs) => addMine(fs)], [$("stage"), (fs) => fs[0] && openFile(fs[0])]]) {
@@ -407,7 +409,7 @@ window.addEventListener("hashchange", () => {
   const v = name && d.variants.find((x) => x.name === name.replace(/-int8$/, ""));
   const int8 = /-int8$/.test(name || "");
   if (S.ds === d.id && v && v.task === S.task && v.imgsz === S.size && int8 === S.int8) return;
-  S.ds = d.id; if (v) { S.task = v.task; S.size = v.imgsz; S.int8 = int8; } else { S.task = d.tasks[0]; S.size = 320; S.int8 = false; }
+  S.ds = d.id; if (v) { S.task = v.task; S.size = v.imgsz; S.model = v.model || "ed-s"; S.int8 = int8; } else { S.task = d.tasks[0]; S.size = 320; S.model = "ed-s"; S.int8 = false; }
   if (S.src !== "hub") $("src").querySelector('[data-src="hub"]').click(); else { drawHub(); loadHub(); }
 });
 

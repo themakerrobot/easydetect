@@ -172,6 +172,9 @@ const S = { datasets: [], q: "", cat: "", task: "", sort: "name" };
 /* a hub model's task: detect (boxes), segment (the detector and a mask decoder)
    or pose (the detector and a keypoint network), each in a folder of its own */
 const TASKS = ["detect", "segment", "pose"];
+/* the model sizes, smallest first: ed-s is the hub's own at every input size */
+const RANK = (v) => ["ed-n", "ed-s", "ed-m", "ed-l", "ed-x"].indexOf(v.model || "ed-s");
+const sizeLabel = (v) => `${v.imgsz} ${t("px")}` + (RANK(v) === 1 ? "" : ` · ${(v.model || "").slice(3).toUpperCase()}`);
 const HEAD = { segment: "mask_decoder.onnx", pose: "pose.onnx" };
 const METRIC = { detect: "mDetect", segment: "mSegment", pose: "mPose" };
 
@@ -262,13 +265,15 @@ async function load() {
         score: m.score ?? m.map50_95, score_int8: m.score_int8 ?? m.map50_95_int8 });
     }
     S.datasets = [...by.values()].map((d) => {
-      d.variants.sort((a, b) => TASKS.indexOf(a.task) - TASKS.indexOf(b.task) || (a.imgsz || 0) - (b.imgsz || 0));
+      d.variants.sort((a, b) => TASKS.indexOf(a.task) - TASKS.indexOf(b.task) || (a.imgsz || 0) - (b.imgsz || 0) || RANK(a) - RANK(b));
       d.tasks = TASKS.filter((k) => d.variants.some((v) => v.task === k));
       d.meta = (d.variants.find((v) => v.task === "detect") || d.variants[0]);
       d.title = d.meta.title || d.id; d.name = prettyName(d.id, d.title); d.rf = d.id.startsWith("rf100-") ? "RF100" : d.id.startsWith("rf100vl-") ? "RF100-VL" : "";
       d.category = d.meta.category || "Other";
       d.classes = Object.values(d.meta.classes || {}).map(String);
-      d.of = (task, size) => d.variants.find((v) => v.task === task && v.imgsz === size);
+      // ed-s at each size (the cards' numbers); a larger model at 640 is offered beside it
+      d.of = (task, size) => d.variants.find((v) => v.task === task && v.imgsz === size && RANK(v) === 1)
+        || d.variants.find((v) => v.task === task && v.imgsz === size);
       return d;
     });
     renderAll();
@@ -354,7 +359,8 @@ function openDetail(id, size, task) {
   const d = S.datasets.find((x) => x.id === id); if (!d) return;
   task = task || (S.task && d.tasks.includes(S.task) ? S.task : d.tasks[0]);
   const mine = d.variants.filter((x) => x.task === task);
-  const v = (size && mine.find((x) => x.imgsz === size)) || mine.find((x) => x.imgsz === 640) || mine.at(-1);
+  const v = (size && mine.find((x) => x.name === size)) || (size && mine.find((x) => x.imgsz === size && RANK(x) === 1))
+    || mine.find((x) => x.imgsz === 640 && RANK(x) === 1) || mine.at(-1);
   current = { d, v, sizes: {} };
   history.replaceState(null, "", "#" + encodeURIComponent(id));
   drawDetail();
@@ -405,7 +411,7 @@ function drawDetail() {
     <div class="ph"><div class="grow"><h2>${esc(d.name)}</h2>
       <div class="k"><span class="badge">${esc(catName(d.category))}</span>${d.rf ? `<span>${esc(d.rf === "RF100" ? t("rf") : "Roboflow100-VL")}</span>` : ""}<code>${esc(hub)}</code></div></div>
       ${d.tasks.length > 1 ? `<div class="row">${d.tasks.map((k) => `<button type="button" data-task="${k}" class="db${k === task ? " on" : ""}">${esc(t(k))}</button>`).join("")}</div>` : ""}
-      ${sizes.length > 1 ? `<div class="row">${sizes.map((x) => `<button type="button" data-size="${x.imgsz}" class="db${x === v ? " on" : ""}">${x.imgsz} ${t("px")}</button>`).join("")}</div>` : ""}
+      ${sizes.length > 1 ? `<div class="row">${sizes.map((x) => `<button type="button" data-size="${esc(x.name)}" class="db${x === v ? " on" : ""}">${sizeLabel(x)}</button>`).join("")}</div>` : ""}
       <button type="button" class="hbtn" id="close" aria-label="${esc(t("close"))}">✕</button></div>
     <div class="cols">
     <aside class="left">
@@ -593,7 +599,7 @@ $("grid").addEventListener("click", (e) => { const c = e.target.closest(".card")
 $("detail").addEventListener("click", (e) => {
   if (e.target === $("detail") || e.target.closest("#close")) return $("detail").close();
   const k = e.target.closest("[data-task]"); if (k) return openDetail(current.d.id, current.v.imgsz, k.dataset.task);
-  const s = e.target.closest("[data-size]"); if (s) return openDetail(current.d.id, Number(s.dataset.size), current.v.task);
+  const s = e.target.closest("[data-size]"); if (s) return openDetail(current.d.id, s.dataset.size, current.v.task);
   if (e.target.closest("#miniCam")) return miniCam();
   if (e.target.closest("#miniFlip")) { miniFacing = miniFacing === "user" ? "environment" : "user"; miniStop(); return miniCam(); }
   const a = e.target.closest("a[data-files]");

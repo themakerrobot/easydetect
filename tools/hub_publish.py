@@ -331,7 +331,8 @@ def front_readme(index: dict, repo: str = REPO) -> str:
         cells = []
         for size in (320, 640):
             m = next((m for m in models.values()
-                      if m["imgsz"] == size and m.get("task", "detect") == "detect"), None)
+                      if m["imgsz"] == size and m.get("task", "detect") == "detect"
+                      and m.get("model", "ed-s") == "ed-s"), None)
             cells.append("—" if m is None else f"{m['map50_95']:.3f}" + (
                 f" ({m['map50_95_int8']:.3f})" if m.get("map50_95_int8") else ""))
         group = category(dataset)
@@ -353,7 +354,8 @@ def front_readme(index: dict, repo: str = REPO) -> str:
             cells = []
             for size in (320, 640):
                 m = next((m for m in models.values()
-                          if m["imgsz"] == size and m.get("task") == task), None)
+                          if m["imgsz"] == size and m.get("task") == task
+                          and m.get("model", "ed-s") == "ed-s"), None)
                 cells.append("—" if m is None else f"{m['score']:.3f}" + (
                     f" ({m['score_int8']:.3f})" if m.get("score_int8") else ""))
             if cells != ["—", "—"]:

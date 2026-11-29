@@ -130,10 +130,11 @@ dialog::backdrop{background:rgba(26,25,22,.45)}
 .tags{display:flex;flex-wrap:wrap;gap:4px;max-height:150px;overflow-y:auto}
 .tag{font-size:11.5px;padding:1px 7px;border-radius:5px;background:var(--panel);border:1px solid var(--line-soft);color:var(--ink2)}
 .dl .right{padding:14px 16px 18px;overflow-y:auto;display:flex;flex-direction:column;gap:16px;min-width:0}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px}
 .kpi{border:1px solid var(--line-soft);border-radius:8px;padding:9px 11px;background:var(--panel2)}
 .kpi .l{font-size:11px;color:var(--ink3);font-weight:600}
 .kpi .v{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--ink)}
+.kpi-note{margin:6px 2px 0;font-size:12px}
 .files{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
 .file{display:flex;align-items:center;gap:10px;padding:9px 11px;border:1px solid var(--line);border-radius:9px;
   color:var(--ink);text-decoration:none;transition:all .12s}

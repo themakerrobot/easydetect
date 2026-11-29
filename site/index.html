@@ -107,7 +107,8 @@ const T = {
     none: "No model matches. Try another word.", err: "Could not read the list from Hugging Face.", open: "Open it there",
     foot: "The models here start from ed-s, which is Apache-2.0 (easydetect's code and starting weights, from D-FINE, PP-HGNetV2 and MobileSAM). Each is ed-s trained on a public dataset and follows that dataset's terms: keep its credit, and check the dataset's and its pictures' terms before commercial use.",
     python: "Python", cli: "Command line", pi: "Raspberry Pi", npu: "Intel NPU", tune: "Fine-tune", folder: "Download all",
-    copy: "Copy", copied: "Copied", zipping: "Getting the files… {p}%", zipped: "A zip of {n} files: unzip them into one folder", zipFail: "The download stopped. Try again", score: "mAP50-95", int8: "8-bit", conf: "Threshold",
+    copy: "Copy", copied: "Copied", precision: "Precision", recall: "Recall", f1: "F1", atConf: "precision, recall and F1 at threshold {c} (IoU 0.5)", pics: "{t} train · {v} val pictures",
+    zipping: "Getting the files… {p}%", zipped: "A zip of {n} files: unzip them into one folder", zipFail: "The download stopped. Try again", score: "mAP50-95", int8: "8-bit", conf: "Threshold",
     download: "Download", useIt: "Use it", licNote: "Check this licence before commercial use, and keep the credit below.",
     licence: "Licence of the data", wLicence: "The model", wModel: "ed-s (Apache-2.0) trained on this dataset: it follows the data's terms above.", wFrom: "ed-s starts from", source: "Source", credit: "Credit", cite: "Cite", note: "Note",
     classesAll: "Classes", onHF: "Files on Hugging Face", px: "px", close: "Close",
@@ -143,7 +144,8 @@ const T = {
     none: "일치하는 모델이 없습니다. 다른 검색어를 입력해 주십시오.", err: "Hugging Face에서 목록을 불러오지 못했습니다.", open: "거기서 보기",
     foot: "모든 모델은 ed-s(Apache-2.0)를 공개 데이터셋으로 학습한 것으로, 각 데이터셋의 라이선스를 따릅니다. 데이터셋 표기를 유지하고, 상업적 사용 전 조건을 확인하시기 바랍니다.",
     python: "파이썬", cli: "명령줄", pi: "라즈베리파이", npu: "인텔 NPU", tune: "이어서 학습", folder: "폴더 받기",
-    copy: "복사", copied: "복사되었습니다", zipping: "파일 받는 중… {p}%", zipped: "파일 {n}개를 zip으로 내려받았습니다. 한 폴더에 압축을 풀어 사용하십시오", zipFail: "다운로드가 중단되었습니다. 다시 시도해 주십시오", score: "mAP50-95", int8: "8비트", conf: "확신 기준",
+    copy: "복사", copied: "복사되었습니다", precision: "정밀도", recall: "재현율", f1: "F1", atConf: "정밀도·재현율·F1은 확신 기준 {c}, IoU 0.5 기준입니다", pics: "학습 {t}장 · 검증 {v}장",
+    zipping: "파일 받는 중… {p}%", zipped: "파일 {n}개를 zip으로 내려받았습니다. 한 폴더에 압축을 풀어 사용하십시오", zipFail: "다운로드가 중단되었습니다. 다시 시도해 주십시오", score: "mAP50-95", int8: "8비트", conf: "확신 기준",
     download: "내려받기", useIt: "사용법", licNote: "상업적으로 사용하기 전에 이 라이선스를 확인하고, 아래 표기를 유지해 주십시오.",
     licence: "데이터 라이선스", wLicence: "모델", wModel: "ed-s(Apache-2.0)를 이 데이터셋으로 학습한 모델로, 위 데이터 라이선스를 따릅니다.", wFrom: "ed-s의 출발:", source: "출처", credit: "표기", cite: "인용", note: "참고",
     classesAll: "클래스", onHF: "Hugging Face에서 파일 보기", px: "px", close: "닫기",
@@ -424,9 +426,14 @@ function drawDetail() {
         <div class="kpi"><div class="l">${esc(t(METRIC[task]))}</div><div class="v">${f3(v.score)}</div></div>
         ${i8 ? `<div class="kpi"><div class="l">${esc(t("int8"))}</div><div class="v">${f3(v.score_int8)}</div></div>` : ""}
         ${task !== "detect" && typeof v.map50_95 === "number" ? `<div class="kpi"><div class="l">${esc(t("boxScore"))}</div><div class="v">${f3(v.map50_95)}</div></div>` : ""}
+        ${v.at_conf ? ["precision", "recall", "f1"].map((k) => `<div class="kpi"><div class="l">${esc(t(k))}</div><div class="v">${f3(v.at_conf[k])}</div></div>`).join("") : ""}
         ${typeof v.conf === "number" ? `<div class="kpi"><div class="l">${esc(t("conf"))}</div><div class="v">${v.conf}</div></div>` : ""}
-        <div class="kpi"><div class="l">${esc(t("classesAll"))}</div><div class="v">${d.classes.length}</div></div>
+        ${v.at_conf ? "" : `<div class="kpi"><div class="l">${esc(t("classesAll"))}</div><div class="v">${d.classes.length}</div></div>`}
       </div>
+      ${v.at_conf || v.pictures ? `<p class="hint kpi-note">${[
+        v.at_conf ? t("atConf").replace("{c}", v.conf) : "",
+        v.pictures ? t("pics").replace("{t}", v.pictures.train.toLocaleString()).replace("{v}", v.pictures.val.toLocaleString()) : "",
+      ].filter(Boolean).map(esc).join(" · ")}</p>` : ""}
       <div class="mini" id="mini">
         <div class="row"><span class="pb-label">${esc(t("tryHere"))}</span><span class="grow"></span>
           <a class="hint" href="try.html#${esc(v.key)}">${esc(t("tryBig"))} ↗</a></div>

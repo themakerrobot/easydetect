@@ -214,8 +214,9 @@ def build(weights: Path, data: str, folder: Path, size: int, limit: int | None,
     # an IR holds no class names: OpenVINO reads them beside it
     shutil.move(str(xml.with_suffix(".names.json")), folder / f"{name}.names.json")
 
-    conf, _ = pick(onnx, data, limit, device=GPU)
+    conf, table = pick(onnx, data, limit, device=GPU)
     embed_metadata(onnx, {"easydetect.conf": f"{conf:.2f}"})
+    stats = {"at_conf": at_conf(table, conf)}
     score_data = score_data or data
     scores = {"onnx": score(onnx, score_data, limit, backend="onnxruntime", device=GPU)}
     files = [f"{name}.pt", f"{name}.onnx", f"{name}.xml", f"{name}.bin", f"{name}.names.json"]
@@ -228,8 +229,9 @@ def build(weights: Path, data: str, folder: Path, size: int, limit: int | None,
             int8 = ort_int8(onnx, work / f"{name}-int8.onnx", calib, size, parts=("",),
                             percentile=0.9999, skip=("stem",))
             int8 = Path(shutil.move(str(int8), folder / f"{name}-int8.onnx"))
-        conf8, _ = pick(int8, data, limit)
+        conf8, table8 = pick(int8, data, limit)
         embed_metadata(int8, {"easydetect.conf": f"{conf8:.2f}"})
+        stats.update(conf_int8=round(conf8, 2), at_conf_int8=at_conf(table8, conf8))
         scores["int8"] = score(int8, score_data, limit, backend="onnxruntime")
         files.append(int8.name)
     shutil.rmtree(work, ignore_errors=True)
@@ -274,7 +276,25 @@ def build(weights: Path, data: str, folder: Path, size: int, limit: int | None,
         # the detector's own boxes, whatever the task
         "map50_95": box, "map50_95_int8": box8,
         "queries": ckpt.get("queries"), "epochs": ckpt.get("epochs"),
+        "pictures": pictures(data, score_data), **stats,
     }
+
+
+def at_conf(table: dict, conf: float) -> dict:
+    """Precision, recall and F1 at the threshold a model ships with, from
+    ``pibo_conf.pick``'s table (IoU 0.5, a box each picture's own)."""
+    c = min(table, key=lambda k: abs(k - conf))
+    p, r, f = table[c]
+    return {"precision": round(float(p), 4), "recall": round(float(r), 4),
+            "f1": round(float(f), 4)}
+
+
+def pictures(data: str, score_data: str | None = None) -> dict:
+    """How many pictures train it and how many score it."""
+    from easydetect.data.dataset import DetDataset
+
+    return {"train": len(DetDataset(data, "train", 64, augment=False).files),
+            "val": len(DetDataset(score_data or data, "val", 64, augment=False).files)}
 
 
 def _by_dataset(index: dict) -> dict:
@@ -527,6 +547,91 @@ def _publishing(stage: Path):
         yield
 
 
+def fill_stats(repo: str, stage: Path, roots: dict, limit: int | None, dry_run: bool,
+               every: int = 20) -> int:
+    """Precision, recall and F1 at the shipped threshold and the picture
+    counts, for the models published before build() recorded them: each
+    dataset's detector at each size scored again (float on the GPU, 8-bit on
+    the CPU), its mask and keypoint models given the same numbers (the same
+    detector); model.json files and the list committed ``every`` datasets.
+    Models that have them already are skipped, so it picks up where it
+    stopped."""
+    import argparse
+
+    from huggingface_hub import CommitOperationAdd, HfApi, hf_hub_download
+
+    sys.path.insert(0, str(HERE))
+    from long_run import _hub_data
+    from pibo_conf import pick
+
+    ns = argparse.Namespace(**roots)
+    api = HfApi()
+
+    def load_index() -> dict:
+        return json.loads(Path(hf_hub_download(repo, "index.json",
+                                               force_download=True)).read_text())
+
+    todo = sorted({(k.split("/")[0], m["imgsz"]) for k, m in load_index().items()
+                   if "at_conf" not in m})
+    print(f"{len(todo)} detectors to score", flush=True)
+    done: dict = {}
+
+    def commit() -> None:
+        if not done or dry_run:
+            done.clear()
+            return
+        with _publishing(stage):
+            index, ops = load_index(), []
+            for key, extra in done.items():
+                index[key].update(extra)
+                try:
+                    info = json.loads(Path(hf_hub_download(repo, f"{key}/model.json",
+                                                           force_download=True)).read_text())
+                except Exception:  # noqa: BLE001  (no model.json: the list alone)
+                    info = None
+                if info is not None:
+                    info.update(extra)
+                    ops.append(CommitOperationAdd(f"{key}/model.json", json.dumps(
+                        info, ensure_ascii=False, indent=2).encode()))
+            ops.append(CommitOperationAdd("index.json", json.dumps(
+                index, ensure_ascii=False, indent=2).encode()))
+            api.create_commit(repo, ops, commit_message="precision, recall, F1 and picture counts")
+        print(f"committed {len(done)} models", flush=True)
+        done.clear()
+
+    for n, (dataset, size) in enumerate(todo, 1):
+        index = load_index()
+        keys = [k for k, m in index.items()
+                if k.split("/")[0] == dataset and m.get("imgsz") == size]
+        main = next((k for k in keys if index[k].get("task", "detect") == "detect"), keys[0])
+        m = index[main]
+        try:
+            if dataset == "coco":
+                data, scored = Path(roots["coco"]).expanduser() / "data.yaml", None
+            else:
+                data, scored = _hub_data(ns, dataset)
+            data, scored = str(data), str(scored) if scored else None
+            onnx = next(f for f in m["files"] if f.endswith(".onnx") and "-int8" not in f
+                        and ".pose." not in f and ".mask_decoder." not in f)
+            path = hf_hub_download(repo, f"{main}/{onnx}")
+            _, table = pick(Path(path), data, limit, device=GPU)
+            extra = {"at_conf": at_conf(table, m["conf"]), "pictures": pictures(data, scored)}
+            int8 = next((f for f in m["files"] if f.endswith("-int8.onnx")), None)
+            if int8:
+                conf8, table8 = pick(Path(hf_hub_download(repo, f"{main}/{int8}")), data, limit)
+                extra.update(conf_int8=round(conf8, 2), at_conf_int8=at_conf(table8, conf8))
+        except Exception as exc:  # noqa: BLE001  (left for another run)
+            print(f"{dataset} {size}: not scored ({exc})", flush=True)
+            continue
+        for k in keys:
+            done[k] = extra
+        print(f"{n}/{len(todo)} {dataset} {size}: {extra}", flush=True)
+        if n % every == 0:
+            commit()
+    commit()
+    return 0
+
+
 def refresh_thumbs(repo: str, stage: Path, dry_run: bool) -> int:
     """Every dataset's thumb.jpg on the hub cut to THUMB, and the front page
     rebuilt, in one commit."""
@@ -629,6 +734,12 @@ def main() -> int:
     parser.add_argument("--refresh-thumbs", action="store_true",
                         help="only cut every published thumbnail to the same size and "
                              "rebuild the front page")
+    parser.add_argument("--fill-stats", action="store_true",
+                        help="only add precision, recall, F1 and picture counts to the "
+                             "models published without them")
+    parser.add_argument("--hub-root", default="~/datasets/hub")
+    parser.add_argument("--openimages", default="~/datasets/openimages")
+    parser.add_argument("--bench-root", default="~/datasets/bench")
     parser.add_argument("--score-data", help="data.yaml whose val split scores it "
                         "(default --data; RF100: its score.yaml, the test split)")
     parser.add_argument("--title", help="instead of hub_datasets.py's")
@@ -660,6 +771,11 @@ def main() -> int:
         return refresh_pages(args.repo, Path(args.stage).expanduser(), args.dry_run)
     if args.refresh_thumbs:
         return refresh_thumbs(args.repo, Path(args.stage).expanduser(), args.dry_run)
+    if args.fill_stats:
+        roots = {"hub_root": args.hub_root, "coco": args.coco, "openimages": args.openimages,
+                 "bench_root": args.bench_root}
+        return fill_stats(args.repo, Path(args.stage).expanduser(), roots, args.limit,
+                          args.dry_run)
     if not (args.weights and args.data and args.dataset):
         parser.error("--weights, --data and --dataset are needed")
     if args.task != "detect" and not args.head:

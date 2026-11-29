@@ -662,6 +662,84 @@ def step_qat_ort(root: Path, args, run: str, size: str) -> None:
     _ort_form(kit, name, plain, coco_yaml, size)
 
 
+def step_hub_qat(root: Path, args, key: str, size: str = "320") -> None:
+    """The hub's 8-bit model of ``key`` made again the way Pibo's is: the
+    float weights trained a little more with every convolution but the stem
+    rounded to 8 bits (ranges at the 99.99th percentile, fixed), about 1,000
+    steps at QAT_LR, then ONNX Runtime's 8-bit form of them. Published (the
+    float model unchanged) only when it scores above the 8-bit model there now."""
+    import math
+    import random
+
+    import cv2
+    import torch
+
+    from easydetect import Detector
+    from easydetect.data.dataset import DetDataset
+    from easydetect.qat import calibrate, export_qat_onnx, prepare_qat, quant_convs
+
+    sys.path.insert(0, str(HERE))
+    from pi_kit import ort_int8, score
+
+    size = int(size)
+    train, scored = _hub_data(args, key)
+    float_best = root / "hub" / f"{key}-s{size}" / "weights" / "best.pt"
+    project, name = root / "hub", f"{key}-s{size}-qatp"
+    out = project / name
+    resume = (out / "weights" / "last.pt").exists()
+    model = Detector(str(float_best))
+    prepare_qat(model._ensure_net())
+    for c in quant_convs(model.net):               # ranges stay where calibration puts them
+        c.observing = False
+    files = DetDataset(str(train), "train", size, augment=False).files
+    if not resume:
+        if out.exists():
+            shutil.rmtree(out)
+        picked = files[:]
+        random.Random(0).shuffle(picked)
+
+        def batches(n=32, b=16):
+            for i in range(n):
+                chunk = [f for f in picked[i * b:(i + 1) * b] if cv2.imread(str(f)) is not None]
+                if not chunk:
+                    return
+                yield torch.stack([torch.from_numpy(
+                    cv2.resize(cv2.imread(str(f)), (size, size))[:, :, ::-1].copy())
+                    .permute(2, 0, 1).float().div(255) for f in chunk])
+
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        model.net.to(device)
+        calibrate(model.net, batches(), device=device, percentile=0.9999)
+        model.net.cpu()
+    batch = VARIANTS["s"]
+    epochs = min(30, max(QAT_EPOCHS, math.ceil(1000 * batch / max(len(files), 1))))
+    best = model.train(data=str(train), epochs=epochs, imgsz=size, batch=batch, lr0=QAT_LR,
+                       workers=args.workers, project=str(project), name=name, resume=resume,
+                       patience=0)
+    trained = Detector(str(best))
+    trained._ensure_net()
+    for c in quant_convs(trained.net):
+        c.observing = False
+    plain = export_qat_onnx(trained.net, trained.names, size, out / f"{name}-float.onnx",
+                            quantized=False)
+    calib = files[:: max(1, len(files) // 100)][:100]
+    int8 = ort_int8(plain, out / f"{name}-int8.onnx", calib, size, parts=("",),
+                    percentile=0.9999, skip=("stem",))
+    new = score(int8, str(scored or train), None, backend="onnxruntime")["map_official"]
+    from huggingface_hub import hf_hub_download
+
+    index = json.loads(Path(hf_hub_download("leeyunjai/easydetect-hub", "index.json",
+                                            force_download=True)).read_text())
+    now = index.get(f"{key}/ed-s-{size}", {}).get("score_int8")
+    print(f"{key}: 8-bit {now} now, {new:.4f} after QAT", flush=True)
+    if now is not None and new <= now:
+        print(f"{key}: no better; left as it is", flush=True)
+        return
+    _run([PY, "-u", str(HERE / "hub_publish.py"), "--weights", str(float_best), "--data",
+          str(train), "--dataset", key, "--size", str(size), "--stage", str(root / "hub-stage"),
+          "--int8", str(int8), *(["--score-data", str(scored)] if scored else [])])
+
+
 def step_lab_form(root: Path, args) -> None:
     """ed-n 320 with 100 queries, the classroom start, as a float .onnx and in
     the 8-bit form easydetect lab sends to Pibo (convolutions only, stem float)."""
@@ -1160,6 +1238,8 @@ def main():
             step_hub_task(root, args, "pose", *rest)
         elif kind == "hub-pose-train":
             step_hub_pose_train(root, args, *rest)
+        elif kind == "hub-qat":
+            step_hub_qat(root, args, *rest)
         elif kind == "speed":
             step_speed(root, args)
         elif kind == "speed-s":

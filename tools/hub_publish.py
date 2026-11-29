@@ -548,14 +548,15 @@ def _publishing(stage: Path):
 
 
 def fill_stats(repo: str, stage: Path, roots: dict, limit: int | None, dry_run: bool,
-               every: int = 20) -> int:
+               every: int = 20, shard: tuple[int, int] = (0, 1)) -> int:
     """Precision, recall and F1 at the shipped threshold and the picture
     counts, for the models published before build() recorded them: each
     dataset's detector at each size scored again (float on the GPU, 8-bit on
     the CPU), its mask and keypoint models given the same numbers (the same
     detector); model.json files and the list committed ``every`` datasets.
     Models that have them already are skipped, so it picks up where it
-    stopped."""
+    stopped. ``shard`` (k, n): every n-th of them from the k-th, so n
+    processes can share the work (commits wait for each other)."""
     import argparse
 
     from huggingface_hub import CommitOperationAdd, HfApi, hf_hub_download
@@ -572,7 +573,7 @@ def fill_stats(repo: str, stage: Path, roots: dict, limit: int | None, dry_run: 
                                                force_download=True)).read_text())
 
     todo = sorted({(k.split("/")[0], m["imgsz"]) for k, m in load_index().items()
-                   if "at_conf" not in m})
+                   if "at_conf" not in m})[shard[0]::shard[1]]
     print(f"{len(todo)} detectors to score", flush=True)
     done: dict = {}
 
@@ -737,6 +738,8 @@ def main() -> int:
     parser.add_argument("--fill-stats", action="store_true",
                         help="only add precision, recall, F1 and picture counts to the "
                              "models published without them")
+    parser.add_argument("--shard", default="0/1",
+                        help="--fill-stats: k/n, this process's share of n (k from 0)")
     parser.add_argument("--hub-root", default="~/datasets/hub")
     parser.add_argument("--openimages", default="~/datasets/openimages")
     parser.add_argument("--bench-root", default="~/datasets/bench")
@@ -774,8 +777,9 @@ def main() -> int:
     if args.fill_stats:
         roots = {"hub_root": args.hub_root, "coco": args.coco, "openimages": args.openimages,
                  "bench_root": args.bench_root}
+        k, n = (int(x) for x in args.shard.split("/"))
         return fill_stats(args.repo, Path(args.stage).expanduser(), roots, args.limit,
-                          args.dry_run)
+                          args.dry_run, shard=(k, n))
     if not (args.weights and args.data and args.dataset):
         parser.error("--weights, --data and --dataset are needed")
     if args.task != "detect" and not args.head:

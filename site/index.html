@@ -289,7 +289,9 @@ function hay(d) { return [d.id, d.name, d.title, d.category, CAT_KO[d.category] 
 /* ---------- list ---------- */
 function renderAll() { renderFacts(); renderTasks(); renderChips(); renderGrid(); }
 const shown = () => S.task || "detect";
-function best(d) { return Math.max(0, ...d.variants.filter((v) => v.task === shown()).map((v) => v.score || 0)); }
+function best(d) { return Math.max(0, ...d.variants.filter((v) => v.task === shown() && RANK(v) === 1).map((v) => v.score || 0)); }
+/* the larger model's card, where one was trained (ed-l at 640 px) */
+const large = (d) => d.variants.find((v) => v.task === shown() && v.imgsz === 640 && RANK(v) === 3);
 function renderTasks() {
   const count = (k) => S.datasets.filter((d) => d.tasks.includes(k)).length;
   const have = TASKS.filter((k) => count(k));
@@ -326,10 +328,10 @@ function renderChips() {
   $("chips").innerHTML = [`<button type="button" class="db${S.cat ? "" : " on"}" data-cat="">${esc(t("all"))} <small>${pool.length}</small></button>`,
     ...ORDER.filter((c) => count.has(c)).map((c) => `<button type="button" class="db${S.cat === c ? " on" : ""}" data-cat="${esc(c)}">${esc(catName(c))} <small>${count.get(c)}</small></button>`)].join("");
 }
-function sc(v, size) {
-  if (!v) return `<div class="sc none"><div class="l">${size} ${t("px")}</div><div class="v">—</div><div class="track"></div><div class="i8">&nbsp;</div></div>`;
+function sc(v, size, label = `${size} ${t("px")}`) {
+  if (!v) return `<div class="sc none"><div class="l">${label}</div><div class="v">—</div><div class="track"></div><div class="i8">&nbsp;</div></div>`;
   const i8 = typeof v.score_int8 === "number" ? `${esc(t("int8"))} ${f3(v.score_int8)}` : "&nbsp;";
-  return `<div class="sc"><div class="l">${size} ${t("px")}</div><div class="v">${f3(v.score)}</div>
+  return `<div class="sc"><div class="l">${label}</div><div class="v">${f3(v.score)}</div>
     <div class="track"><div class="fill" style="width:${Math.round((v.score || 0) * 100)}%"></div></div><div class="i8">${i8}</div></div>`;
 }
 /* the dataset's picture is its detector's; a mask or keypoint model drew its
@@ -355,7 +357,7 @@ function renderGrid() {
         <span class="badge">${esc(catName(d.category))}</span>${d.rf ? `<span class="badge r">${d.rf}</span>` : ""}</div>
       <div class="body">
         <div><h3>${esc(d.name)}</h3><div class="names">${d.classes.length} ${esc(t("classes"))} · ${esc(d.classes.slice(0, 6).join(", "))}</div></div>
-        <div class="scores">${sc(d.of(shown(), 320), 320)}${sc(d.of(shown(), 640), 640)}</div>
+        <div class="scores${large(d) ? " three" : ""}">${sc(d.of(shown(), 320), 320)}${sc(d.of(shown(), 640), 640)}${large(d) ? sc(large(d), 640, sizeLabel(large(d))) : ""}</div>
         <div class="meta"><span>${esc(shortLicence(d.meta.license))}</span><span>${d.tasks.map((k) => esc(t(k))).join(" · ")}</span></div>
       </div>
     </button>`).join("") : `<div class="empty">${esc(t("none"))}</div>`;

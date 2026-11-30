@@ -29,18 +29,19 @@ device's boxes checked against the CPU's.
 
 ## Measured
 
-`ed-s` at 640 on a Core Ultra 5 250K Plus (18 cores, no bfloat16) with an RTX
-5090, `python tools/bench.py` — whole pipeline, median of 30 calls, each device
-checked against the CPU:
+The hub's COCO models at 640 on a Core Ultra 5 250K Plus (18 cores, no
+bfloat16) with an RTX 5090, OpenVINO 2026.4, `python tools/bench.py --models
+hub:coco/ed-s-640 hub:coco/ed-l-640` — whole pipeline, median of 30 calls, each
+device checked against the CPU:
 
-| `device=` | latency | FPS | vs CPU |
-| --- | --- | --- | --- |
-| `"CPU"` | 35.7 ms | 28.0 | reference |
-| `"NPU"` | 37.8 ms | 26.5 | mean IoU 0.984 (worst 0.946) |
-| `"GPU"` (the RTX 5090, see below) | 13.8 ms | 72.3 | identical |
-
-The network alone is about 2 ms of that less (34 / 37 / 13 ms): resizing and
-decoding cost little.
+| model | `device=` | latency | FPS | vs CPU |
+| --- | --- | --- | --- | --- |
+| ed-s | `"CPU"` | 26.2 ms | 38.1 | reference |
+| ed-s | `"NPU"` | 37.5 ms | 26.7 | mean IoU 0.982 (worst 0.946) |
+| ed-s | `"GPU"` (the RTX 5090, see below) | 14.1 ms | 70.7 | identical |
+| ed-l | `"CPU"` | 76.1 ms | 13.1 | reference |
+| ed-l | `"NPU"` | 73.8 ms | 13.5 | mean IoU 0.989 (worst 0.985) |
+| ed-l | `"GPU"` (the RTX 5090, see below) | 39.9 ms | 25.1 | identical |
 
 Against RT-DETR r18, which this package used to ship, timed the same way
 (network only) on a 4-core cloud CPU without bfloat16: `ed-s` 116 ms, r18

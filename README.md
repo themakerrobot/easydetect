@@ -99,13 +99,13 @@ and test your own pictures in one app, offline too.
 
 ## Speed
 
-ed-s at 640, whole pipeline, Core Ultra 5 250K Plus + RTX 5090 (`tools/bench.py`):
+At 640, whole pipeline, Core Ultra 5 250K Plus + RTX 5090, OpenVINO 2026.4 (`tools/bench.py`):
 
-| `device=` | latency | FPS |
+| `device=` | ed-s | ed-l |
 | --- | --- | --- |
-| `"CPU"` | 36 ms | 28 |
-| `"NPU"` | 38 ms | 26, and the CPU stays free |
-| `"GPU"` (the RTX 5090 through OpenCL) | 14 ms | 72 |
+| `"CPU"` | 26 ms | 76 ms |
+| `"NPU"` | 38 ms, and the CPU stays free | 74 ms |
+| `"GPU"` (the RTX 5090 through OpenCL) | 14 ms | 40 ms |
 
 ## Compared with YOLO
 

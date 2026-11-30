@@ -33,7 +33,7 @@
         <div class="facts" id="facts"></div>
         <p class="hint lic" data-t="licShort"></p>
       </div>
-      <div class="proof"><span><b>ed-s 640</b><i data-t="pf640"></i></span><span><b>ed-s 320 8bit</b><i data-t="pf320"></i></span><span><b>Apache-2.0</b><i data-t="pf3"></i></span></div>
+      <div class="proof" id="proof"></div>
       <div class="lab">
         <div>
           <h3 data-t="labTitle">나만의 사물 인식 모델 만들기</h3>
@@ -119,7 +119,7 @@ const T = {
     labLead: "Label and train on your own images with easydetect lab.",
     labStart: "Lab guide",
     labNote: "Runs offline. Models you train are free for commercial use.",
-    pf640: "COCO 0.479 · Intel CPU 36 ms · NPU 38 ms (OpenVINO)", pf320: "COCO 0.384 · Raspberry Pi 4B 318 ms", pf3: "code and base model", pf4b: "No PyTorch", pf4: "needed to run",
+    pf640: "Intel CPU 36 ms · NPU 38 ms (OpenVINO)", pf320: "Raspberry Pi 4B 318 ms", pfL: "for GPUs", pf3: "code and base model", pf4b: "No PyTorch", pf4: "needed to run",
     ftAbout: "Real-time object detection for products, classrooms and robots.", ftUse: "Get started", ftModels: "Models", ftAll: "All models", ftLearn: "Learn", ftDocs: "Documentation",
     tAll: "All tasks", detect: "Detection", segment: "Segmentation", pose: "Keypoints",
     mDetect: "mAP50-95", mSegment: "mask mAP50-95", mPose: "OKS AP", boxScore: "box mAP50-95",
@@ -156,7 +156,7 @@ const T = {
     labLead: "easydetect lab에서 라벨링부터 학습까지 직접 진행할 수 있습니다.",
     labStart: "Lab 가이드",
     labNote: "인터넷 없이 동작하며, 직접 학습한 모델은 상업적으로 자유롭게 사용할 수 있습니다.",
-    pf640: "COCO 0.479 · 인텔 CPU 36 ms · NPU 38 ms (OpenVINO)", pf320: "COCO 0.384 · 라즈베리파이 4B 318 ms", pf3: "코드 · 기본 모델", pf4b: "PyTorch 불필요", pf4: "실행 시",
+    pf640: "인텔 CPU 36 ms · NPU 38 ms (OpenVINO)", pf320: "라즈베리파이 4B 318 ms", pfL: "GPU용", pf3: "코드 · 기본 모델", pf4b: "PyTorch 불필요", pf4: "실행 시",
     ftAbout: "제품, 교육, 로봇을 위한 실시간 물체 인식", ftUse: "시작하기", ftModels: "모델", ftAll: "전체 모델", ftLearn: "배우기", ftDocs: "문서",
     tAll: "모든 타입", detect: "감지", segment: "세그멘테이션", pose: "포즈",
     mDetect: "mAP50-95", mSegment: "마스크 mAP50-95", mPose: "OKS AP", boxScore: "상자 mAP50-95",
@@ -303,6 +303,21 @@ function renderFacts() {
   const models = S.datasets.reduce((k, d) => k + d.tasks.length, 0);
   $("facts").innerHTML = `<div><b>${n || "—"}</b><span>${esc(t("datasets"))}</span></div>
     <div><b>${models || "—"}</b><span>${esc(t("models"))}</span></div>`;
+  renderProof();
+}
+/* the COCO models' own numbers, read from the hub's list (the speeds were
+   measured once: an Intel CPU and NPU through OpenVINO, a Pi 4B through ONNX Runtime) */
+function renderProof() {
+  const coco = S.datasets.find((d) => d.id === "coco");
+  const at = (name) => coco && coco.variants.find((v) => v.name === name);
+  const s640 = at("ed-s-640"), s320 = at("ed-s-320"), l640 = at("ed-l-640");
+  const row = (label, score, note) => `<span><b>${label}</b><i>COCO ${f3(score)} · ${esc(note)}</i></span>`;
+  $("proof").innerHTML = [
+    s640 ? row("ed-s 640", s640.score, t("pf640")) : "",
+    s320 && s320.score_int8 != null ? row("ed-s 320 8bit", s320.score_int8, t("pf320")) : "",
+    l640 ? row("ed-l 640", l640.score, t("pfL")) : "",
+    `<span><b>Apache-2.0</b><i>${esc(t("pf3"))}</i></span>`,
+  ].join("");
 }
 function renderChips() {
   const count = new Map();

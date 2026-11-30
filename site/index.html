@@ -305,8 +305,12 @@ function renderFacts() {
   const n = S.datasets.length;
   // a model is a dataset's detector, mask or keypoint model: its 320 and 640 px sizes count once
   const models = S.datasets.reduce((k, d) => k + d.tasks.length, 0);
+  // and how many there are of each kind: ed-s at 320 and 640 px, ed-l at 640
+  const count = (size, rank) => S.datasets.reduce((k, d) => k + d.variants.filter((v) => v.imgsz === size && RANK(v) === rank).length, 0);
+  const kinds = n ? [["320-s", count(320, 1)], ["640-s", count(640, 1)], ["640-l", count(640, 3)]].filter(([, c]) => c) : [];
   $("facts").innerHTML = `<div><b>${n || "—"}</b><span>${esc(t("datasets"))}</span></div>
-    <div><b>${models || "—"}</b><span>${esc(t("models"))}</span></div>`;
+    <div><b>${models || "—"}</b><span>${esc(t("models"))}</span></div>
+    <div class="split">${kinds.map(([k, c]) => `<span><i>${k}</i>${c}</span>`).join("")}</div>`;
   renderProof();
 }
 /* the COCO models' own numbers, read from the hub's list (the speeds were

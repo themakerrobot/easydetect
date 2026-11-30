@@ -111,7 +111,7 @@ const T = {
     zipping: "Getting the files… {p}%", zipped: "A zip of {n} files: unzip them into one folder", zipFail: "The download stopped. Try again", score: "mAP50-95", int8: "8-bit", conf: "Threshold",
     download: "Download", useIt: "Use it", licNote: "Check this licence before commercial use, and keep the credit below.",
     licence: "Licence of the data", wLicence: "The model", wModel: "ed-s (Apache-2.0) trained on this dataset: it follows the data's terms above.", wFrom: "ed-s starts from", source: "Source", credit: "Credit", cite: "Cite", note: "Note",
-    classesAll: "Classes", onHF: "Files on Hugging Face", px: "px", close: "Close",
+    classesAll: "Classes", onHF: "Files on Hugging Face", px: "px", close: "Close", forCPU: "CPU", forGPU: "GPU",
     fOnnx: "ONNX", fOnnxS: "any CPU", fInt8: "ONNX 8-bit", fInt8S: "Raspberry Pi", fOv: "OpenVINO", fOvS: "Intel CPU · GPU · NPU", fPt: "PyTorch", fPtS: "to fine-tune",
     rf: "Roboflow 100", cWebcam: "straight from a webcam", cList: "what is here, with scores",
     cFile: "a file you downloaded: its path", cHub: "online, a hub name works too (downloads once)",
@@ -148,7 +148,7 @@ const T = {
     zipping: "파일 받는 중… {p}%", zipped: "파일 {n}개를 zip으로 내려받았습니다. 한 폴더에 압축을 풀어 사용하십시오", zipFail: "다운로드가 중단되었습니다. 다시 시도해 주십시오", score: "mAP50-95", int8: "8비트", conf: "확신 기준",
     download: "내려받기", useIt: "사용법", licNote: "상업적으로 사용하기 전에 이 라이선스를 확인하고, 아래 표기를 유지해 주십시오.",
     licence: "데이터 라이선스", wLicence: "모델", wModel: "ed-s(Apache-2.0)를 이 데이터셋으로 학습한 모델로, 위 데이터 라이선스를 따릅니다.", wFrom: "ed-s의 출발:", source: "출처", credit: "표기", cite: "인용", note: "참고",
-    classesAll: "클래스", onHF: "Hugging Face에서 파일 보기", px: "px", close: "닫기",
+    classesAll: "클래스", onHF: "Hugging Face에서 파일 보기", px: "px", close: "닫기", forCPU: "CPU용", forGPU: "GPU용",
     fOnnx: "ONNX", fOnnxS: "모든 CPU", fInt8: "ONNX 8비트", fInt8S: "라즈베리파이", fOv: "OpenVINO", fOvS: "인텔 CPU · GPU · NPU", fPt: "PyTorch", fPtS: "이어서 학습",
     rf: "Roboflow 100", cWebcam: "웹캠으로 바로", cList: "목록과 점수",
     cFile: "내려받은 파일의 경로", cHub: "인터넷에 연결되어 있으면 hub 이름으로도 사용할 수 있습니다 (최초 1회 다운로드)",
@@ -174,7 +174,9 @@ const S = { datasets: [], q: "", cat: "", task: "", sort: "name" };
 const TASKS = ["detect", "segment", "pose"];
 /* the model sizes, smallest first: ed-s is the hub's own at every input size */
 const RANK = (v) => ["ed-n", "ed-s", "ed-m", "ed-l", "ed-x"].indexOf(v.model || "ed-s");
-const sizeLabel = (v) => `${v.imgsz} ${t("px")}` + (RANK(v) === 1 ? "" : ` · ${(v.model || "").slice(3).toUpperCase()}`);
+/* at a size that has both, ed-s is the CPU's model and ed-l the GPU's */
+const sizeLabel = (v, both = false) => `${v.imgsz} ${t("px")}` + (RANK(v) === 3 ? ` · ${t("forGPU")}`
+  : RANK(v) === 1 ? (both ? ` · ${t("forCPU")}` : "") : ` · ${(v.model || "").slice(3).toUpperCase()}`);
 const HEAD = { segment: "mask_decoder.onnx", pose: "pose.onnx" };
 const METRIC = { detect: "mDetect", segment: "mSegment", pose: "mPose" };
 
@@ -357,7 +359,7 @@ function renderGrid() {
         <span class="badge">${esc(catName(d.category))}</span>${d.rf ? `<span class="badge r">${d.rf}</span>` : ""}</div>
       <div class="body">
         <div><h3>${esc(d.name)}</h3><div class="names">${d.classes.length} ${esc(t("classes"))} · ${esc(d.classes.slice(0, 6).join(", "))}</div></div>
-        <div class="scores${large(d) ? " three" : ""}">${sc(d.of(shown(), 320), 320)}${sc(d.of(shown(), 640), 640)}${large(d) ? sc(large(d), 640, sizeLabel(large(d))) : ""}</div>
+        <div class="scores${large(d) ? " three" : ""}">${sc(d.of(shown(), 320), 320)}${large(d) ? sc(d.of(shown(), 640), 640, `640 ${t("px")} · ${t("forCPU")}`) + sc(large(d), 640, sizeLabel(large(d))) : sc(d.of(shown(), 640), 640)}</div>
         <div class="meta"><span>${esc(shortLicence(d.meta.license))}</span><span>${d.tasks.map((k) => esc(t(k))).join(" · ")}</span></div>
       </div>
     </button>`).join("") : `<div class="empty">${esc(t("none"))}</div>`;
@@ -428,7 +430,7 @@ function drawDetail() {
     <div class="ph"><div class="grow"><h2>${esc(d.name)}</h2>
       <div class="k"><span class="badge">${esc(catName(d.category))}</span>${d.rf ? `<span>${esc(d.rf === "RF100" ? t("rf") : "Roboflow100-VL")}</span>` : ""}<code>${esc(hub)}</code></div></div>
       ${d.tasks.length > 1 ? `<div class="row">${d.tasks.map((k) => `<button type="button" data-task="${k}" class="db${k === task ? " on" : ""}">${esc(t(k))}</button>`).join("")}</div>` : ""}
-      ${sizes.length > 1 ? `<div class="row">${sizes.map((x) => `<button type="button" data-size="${esc(x.name)}" class="db${x === v ? " on" : ""}">${sizeLabel(x)}</button>`).join("")}</div>` : ""}
+      ${sizes.length > 1 ? `<div class="row">${sizes.map((x) => `<button type="button" data-size="${esc(x.name)}" class="db${x === v ? " on" : ""}">${sizeLabel(x, sizes.some((y) => y !== x && y.imgsz === x.imgsz && RANK(y) === 3))}</button>`).join("")}</div>` : ""}
       <button type="button" class="hbtn" id="close" aria-label="${esc(t("close"))}">✕</button></div>
     <div class="cols">
     <aside class="left">

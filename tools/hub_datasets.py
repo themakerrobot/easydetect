@@ -222,6 +222,28 @@ DATASETS = {
         "citation": "C. Mayershofer, D.-M. Holm, B. Molter, J. Fottner. LOCO: Logistics Objects  "
                     "in Context. ICMLA 2020.",
     },
+    "d-fire": {
+        "title": "D-Fire (fire and smoke)",
+        "license": "CC0 1.0",
+        "source": "https://github.com/gaiasd/DFireDataset",
+        "attribution": "D-Fire, GAIA (Gaia, solutions on demand), CC0 1.0.",
+        "citation": "P. V. A. B. de Venancio, A. C. Lisboa, A. V. Barbosa. An automatic fire "
+                    "detection system based on deep convolutional neural networks for "
+                    "low-power, resource-constrained devices. Neural Computing and "
+                    "Applications, 2022.",
+        "note": "The pictures D-Fire took from other public datasets (PublicDataset...) are "
+                "left out, as they stay under their providers' terms.",
+    },
+    "caucafall": {
+        "title": "CAUCAFall (falls at home)",
+        "license": "CC BY 4.0",
+        "source": "https://data.mendeley.com/datasets/7w7fccy7ky/5",
+        "attribution": "CAUCAFall (Universidad del Cauca), Mendeley Data, CC BY 4.0.",
+        "citation": "J. C. Eraso Guerrero et al. CAUCAFall. Mendeley Data, V5, 2022. "
+                    "doi:10.17632/7w7fccy7ky.5.",
+        "note": "Ten people acted the falls in one home: a starting point to fine-tune on your "
+                "own rooms. Val is two of the ten.",
+    },
     "oxford-pets": {
         "title": "Oxford-IIIT Pet (cats and dogs)",
         "license": "CC BY-SA 4.0",
@@ -383,7 +405,8 @@ CATEGORIES = {
                         "furniture-ngpea marbles poker-cards-cxcvz soda-bottles uno-deck  "
                         "valentines-chocolate washroom-rf1fa wine-labels pills-sxdht  "
                         "lettuce-pallets",
-    "People, safety and traffic": "pped construction-ppe construction-safety-gsnvb  "
+    "People, safety and traffic": "d-fire caucafall pped construction-ppe  "
+                                  "construction-safety-gsnvb  "
                                   "mask-wearing-608pr hand-gestures-jps7z sign-language-sokdr  "
                                   "people-in-paintings soccer-players-5fuqs  "
                                   "thermal-dogs-and-people-x6ejw smoke-uvylj road-signs-6ih4y  "

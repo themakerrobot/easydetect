@@ -127,6 +127,9 @@ URLS = {
     "visa": "https://amazon-visual-anomaly.s3.us-west-2.amazonaws.com/VisA_20220922.tar",
     "oxford-pets-images": "https://thor.robots.ox.ac.uk/pets/images.tar.gz",
     "oxford-pets-annotations": "https://thor.robots.ox.ac.uk/pets/annotations.tar.gz",
+    "caucafall": "https://data.mendeley.com/public-api/zip/7w7fccy7ky/download/5",
+    # D-Fire's share is a OneDrive page: saved by hand into the dataset's folder
+    "d-fire": "https://1drv.ms/u/c/c0bd25b6b048b01d/EbLgD7bES4FDvUN37Grxn8QBF5gIBBc7YV2qklF08GCiBw",
 }
 
 
@@ -1687,6 +1690,93 @@ def oxford_pets(folder: Path) -> Path:
     return lay.finish(classes)
 
 
+def _yolo_rows(label: Path, classes: int) -> list:
+    """A YOLO label file's rows (class, cx, cy, w, h), the malformed left out."""
+    rows = []
+    for line in label.read_text(errors="ignore").splitlines():
+        parts = line.split()
+        if len(parts) < 5:
+            continue
+        try:
+            c, cx, cy, w, h = int(float(parts[0])), *map(float, parts[1:5])
+        except ValueError:
+            continue
+        if 0 <= c < classes and w > 0 and h > 0:
+            rows.append((c, cx, cy, w, h))
+    return rows
+
+
+#: CAUCAFall's two subjects that score: a person never on both sides
+CAUCAFALL_VAL = {"Subject.9", "Subject.10"}
+
+
+def caucafall(folder: Path) -> Path:
+    """People falling and not in a home (CAUCAFall, Universidad del Cauca,
+    CC BY 4.0): ten subjects, five kinds of fall and five daily activities,
+    the person in each frame boxed as "no fall" or "fall" (its classes.txt);
+    val is two of the subjects."""
+    src = _unpack(URLS["caucafall"], folder / "caucafall.zip", folder / "src")
+    lay = Layout(folder)
+    for picture in sorted(src.rglob("*.png")):
+        subject = next((p.name for p in picture.parents if p.name.startswith("Subject.")), None)
+        label = picture.with_suffix(".txt")
+        if subject is None or not label.exists():
+            continue
+        split = "val" if subject in CAUCAFALL_VAL else "train"
+        stem = re.sub(r"[^A-Za-z0-9.-]+", "_", f"{subject}_{picture.parent.name}_{picture.stem}")
+        lay.add(split, picture, _yolo_rows(label, 2), stem=stem)
+    return lay.finish(["no fall", "fall"])
+
+
+def d_fire(folder: Path) -> Path:
+    """Fire and smoke (D-Fire, GAIA, CC0 1.0): the zip saved by hand from its
+    OneDrive page into ``folder``. The pictures it took from other public
+    datasets (named PublicDataset...) stay under their providers' terms, so
+    they are left out. Its own train / test folders where it has them, else a
+    tenth for val. Which class number is fire is read from the boxes: fire
+    has more (14,692 against 11,865 smoke, as its README counts)."""
+    zips = sorted(folder.glob("*.zip"))
+    src = folder / "src"
+    if not (src / ".unpacked").exists():
+        if not zips:
+            raise SystemExit(f"d-fire: save the dataset's zip from {URLS['d-fire']} "
+                             f"into {folder} first")
+        tmp = folder / "src.tmp"
+        shutil.rmtree(tmp, ignore_errors=True)
+        tmp.mkdir(parents=True)
+        for z in zips:
+            _unzip(z, tmp)
+        shutil.rmtree(src, ignore_errors=True)
+        tmp.rename(src)
+        (src / ".unpacked").touch()
+    labels = [p for p in src.rglob("*.txt") if p.parent.name == "labels"]
+    count = defaultdict(int)
+    for label in labels:
+        for c, *_ in _yolo_rows(label, 2):
+            count[c] += 1
+    names = ["smoke", "fire"] if count[1] >= count[0] else ["fire", "smoke"]
+    print(f"d-fire: boxes by class {dict(count)} -> {names}", flush=True)
+
+    def side(label: Path) -> str | None:
+        parts = {p.lower() for p in label.parts}
+        return "val" if parts & {"test", "val", "valid"} else "train" if "train" in parts else None
+
+    held = None if any(side(x) for x in labels) else _split([x.stem for x in labels])
+    lay = Layout(folder)
+    for label in sorted(labels):
+        if label.stem.startswith("PublicDataset"):
+            continue
+        picture = next((label.parent.parent / "images" / f"{label.stem}{e}"
+                        for e in (".jpg", ".jpeg", ".png", ".JPG", ".PNG")
+                        if (label.parent.parent / "images" / f"{label.stem}{e}").exists()), None)
+        if picture is None:
+            continue
+        split = ("val" if label.stem in held else "train") if held is not None \
+            else side(label) or "train"
+        lay.add(split, picture, _yolo_rows(label, 2))
+    return lay.finish(names)
+
+
 def rf100vl_all(root: Path) -> Path:
     """Every RF100-VL dataset of ``RF100VL_SETS`` laid out under
     ``<root>/rf100vl/<name>/``, from its authors' parquet files (42 GB, the
@@ -1806,7 +1896,8 @@ MAKERS = {"bccd": bccd, "plantdoc": plantdoc, "gwhd": gwhd, "taco": taco,
           "noaa-psnf": noaa_psnf, "armbench": armbench, "artf-clothes": artf_clothes,
           "everwatch": everwatch, "visa": visa,
           "channel-islands": channel_islands, "island-conservation": island_conservation,
-          "publaynet": publaynet, "oxford-pets": oxford_pets}
+          "publaynet": publaynet, "oxford-pets": oxford_pets, "caucafall": caucafall,
+          "d-fire": d_fire}
 
 
 #: what a prefetch fetches, in two lanes at once: the quick ones (training
@@ -1823,14 +1914,14 @@ MORE = ["coco-text", "bbbc038", "nuinsseg", "ena24", "boxes-on-bees",
         "noaa-psnf", "everwatch", "armbench",
         # the fourth: more camera traps, and document layout
         "channel-islands", "island-conservation", "publaynet",
-        # the fifth: pets with masks
-        "oxford-pets"]
+        # the fifth: pets with masks; the sixth: fire and smoke, and falls
+        "oxford-pets", "d-fire", "caucafall"]
 NEW = ["ap10k", "fashionpedia", "izembek", "fathomnet", *RF100VL_SETS, *MORE]
 QUICK += ["ap10k", "coco-text", "bbbc038", "nuinsseg", "msu-apples", "swinepose", "bbbc039",
-          "artf-clothes", "oxford-pets"]
+          "artf-clothes", "oxford-pets", "d-fire"]
 BIG += ["fashionpedia", "izembek", "fathomnet", *RF100VL_SETS, "ena24", "boxes-on-bees", "pped",
         "loco", "visa", "noaa-psnf", "everwatch", "armbench", "channel-islands",
-        "island-conservation", "publaynet"]
+        "island-conservation", "publaynet", "caucafall"]
 ORDER = QUICK + BIG
 
 

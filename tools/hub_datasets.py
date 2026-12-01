@@ -222,6 +222,17 @@ DATASETS = {
         "citation": "C. Mayershofer, D.-M. Holm, B. Molter, J. Fottner. LOCO: Logistics Objects  "
                     "in Context. ICMLA 2020.",
     },
+    "oxford-pets": {
+        "title": "Oxford-IIIT Pet (cats and dogs)",
+        "license": "CC BY-SA 4.0",
+        "source": "https://www.robots.ox.ac.uk/~vgg/data/pets/",
+        "attribution": "The Oxford-IIIT Pet Dataset (Visual Geometry Group, University of "
+                       "Oxford, and IIIT Hyderabad), CC BY-SA 4.0; the pictures' copyright "
+                       "stays with their owners.",
+        "citation": "O. M. Parkhi, A. Vedaldi, A. Zisserman, C. V. Jawahar. Cats and Dogs. "
+                    "CVPR 2012.",
+        "note": "Each animal boxed and outlined whole, from the dataset's trimaps; 37 breeds.",
+    },
     "msu-apples": {
         "title": "MSU apples",
         "license": "CC BY 4.0",
@@ -378,8 +389,8 @@ CATEGORIES = {
                                   "thermal-dogs-and-people-x6ejw smoke-uvylj road-signs-6ih4y  "
                                   "road-traffic vehicles-q0x2v street-work truck-movement  "
                                   "excavators-czvg9",
-    "Animals and environment": "swinepose ap10k ena24 boxes-on-bees caltech-camera-traps  "
-                               "channel-islands island-conservation  "
+    "Animals and environment": "oxford-pets swinepose ap10k ena24 boxes-on-bees  "
+                               "caltech-camera-traps channel-islands island-conservation  "
                                "animals-ij5d2 bees-jt5in insects-mytwu pests-2xlvx  "
                                "thermal-cheetah-my4dp trail-camera shark-teeth-5atku  "
                                "cloud-types taco",

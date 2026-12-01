@@ -544,7 +544,10 @@ def _publishing(stage: Path):
     import fcntl
 
     stage.mkdir(parents=True, exist_ok=True)
-    with open(stage / ".publish.lock", "w") as handle:
+    # one lock for the machine, so two runs with stages of their own wait too
+    lock = Path.home() / ".cache" / "easydetect" / "hub-publish.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    with open(lock, "w") as handle:
         fcntl.flock(handle, fcntl.LOCK_EX)
         yield
 

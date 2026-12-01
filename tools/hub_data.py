@@ -125,6 +125,8 @@ URLS = {
                     "artf-all-categories-resized_512x256.zip/content",
     "everwatch": "https://zenodo.org/api/records/17317117/files/everwatch-dataset.zip/content",
     "visa": "https://amazon-visual-anomaly.s3.us-west-2.amazonaws.com/VisA_20220922.tar",
+    "oxford-pets-images": "https://thor.robots.ox.ac.uk/pets/images.tar.gz",
+    "oxford-pets-annotations": "https://thor.robots.ox.ac.uk/pets/annotations.tar.gz",
 }
 
 
@@ -1620,6 +1622,71 @@ def visa(folder: Path) -> Path:
     return _instances(folder, pictures, "defect", val=val, tile=640)
 
 
+def oxford_pets(folder: Path) -> Path:
+    """Cats and dogs of 37 breeds (The Oxford-IIIT Pet Dataset, CC BY-SA 4.0):
+    the whole animal from each picture's trimap (its head box alone is given
+    for only half), as a box and a mask; its trainval list trains, its test
+    list scores. A picture that does not open is left out."""
+    import cv2
+    import numpy as np
+    from PIL import Image
+
+    images = _unpack(URLS["oxford-pets-images"], folder / "images.tar.gz", folder / "src-images")
+    notes = _unpack(URLS["oxford-pets-annotations"], folder / "annotations.tar.gz",
+                    folder / "src-annotations")
+    lists = next(p.parent for p in notes.rglob("trainval.txt"))
+    trimaps = next(p for p in notes.rglob("trimaps") if p.is_dir())
+    pictures = next(p.parent for p in images.rglob("*.jpg"))
+    names, rows_of = {}, {}
+    for part, split in (("trainval", "train"), ("test", "val")):
+        for line in (lists / f"{part}.txt").read_text().splitlines():
+            if not line.strip() or line.startswith("#"):
+                continue
+            stem, class_id = line.split()[:2]
+            breed = stem.rsplit("_", 1)[0].replace("_", " ").lower()
+            names[int(class_id) - 1] = breed
+            rows_of[stem] = (split, int(class_id) - 1)
+    lay = Layout(folder)
+    seg = {s: {"images": [], "annotations": []} for s in ("train", "val")}
+    next_id = 1
+    for image_id, (stem, (split, c)) in enumerate(sorted(rows_of.items())):
+        picture, trimap = pictures / f"{stem}.jpg", trimaps / f"{stem}.png"
+        if not (picture.exists() and trimap.exists()):
+            continue
+        try:
+            with Image.open(picture) as im:
+                im.convert("RGB")
+                w, h = im.size
+        except Exception:                           # a few are not readable pictures
+            continue
+        t = cv2.imread(str(trimap), cv2.IMREAD_UNCHANGED)
+        if t is None or t.shape[:2] != (h, w):
+            continue
+        mask = (t != 2).astype(np.uint8)            # 1 the animal, 3 its border, 2 behind
+        if not mask.any():
+            continue
+        ys, xs = np.nonzero(mask)
+        r = box(c, float(xs.min()), float(ys.min()), float(xs.max()) + 1, float(ys.max()) + 1, w, h)
+        if not r:
+            continue
+        lay.add(split, picture, [r])
+        contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        polys = [k.reshape(-1).astype(float).tolist() for k in contours if len(k) >= 3]
+        seg[split]["images"].append({"id": image_id, "width": w, "height": h,
+                                     "file_name": picture.name, "path": str(picture.resolve())})
+        x0, y0 = float(xs.min()), float(ys.min())
+        seg[split]["annotations"].append({
+            "id": next_id, "image_id": image_id, "category_id": c, "iscrowd": 0,
+            "segmentation": polys, "area": float(mask.sum()),
+            "bbox": [x0, y0, float(xs.max()) + 1 - x0, float(ys.max()) + 1 - y0]})
+        next_id += 1
+    classes = [names[i] for i in range(len(names))]
+    for split, d in seg.items():
+        d["categories"] = [{"id": i, "name": n} for i, n in enumerate(classes)]
+        (folder / f"seg-{split}.json").write_text(json.dumps(d))
+    return lay.finish(classes)
+
+
 def rf100vl_all(root: Path) -> Path:
     """Every RF100-VL dataset of ``RF100VL_SETS`` laid out under
     ``<root>/rf100vl/<name>/``, from its authors' parquet files (42 GB, the
@@ -1739,7 +1806,7 @@ MAKERS = {"bccd": bccd, "plantdoc": plantdoc, "gwhd": gwhd, "taco": taco,
           "noaa-psnf": noaa_psnf, "armbench": armbench, "artf-clothes": artf_clothes,
           "everwatch": everwatch, "visa": visa,
           "channel-islands": channel_islands, "island-conservation": island_conservation,
-          "publaynet": publaynet}
+          "publaynet": publaynet, "oxford-pets": oxford_pets}
 
 
 #: what a prefetch fetches, in two lanes at once: the quick ones (training
@@ -1755,10 +1822,12 @@ MORE = ["coco-text", "bbbc038", "nuinsseg", "ena24", "boxes-on-bees",
         "pped", "loco", "msu-apples", "swinepose", "bbbc039", "artf-clothes", "visa",
         "noaa-psnf", "everwatch", "armbench",
         # the fourth: more camera traps, and document layout
-        "channel-islands", "island-conservation", "publaynet"]
+        "channel-islands", "island-conservation", "publaynet",
+        # the fifth: pets with masks
+        "oxford-pets"]
 NEW = ["ap10k", "fashionpedia", "izembek", "fathomnet", *RF100VL_SETS, *MORE]
 QUICK += ["ap10k", "coco-text", "bbbc038", "nuinsseg", "msu-apples", "swinepose", "bbbc039",
-          "artf-clothes"]
+          "artf-clothes", "oxford-pets"]
 BIG += ["fashionpedia", "izembek", "fathomnet", *RF100VL_SETS, "ena24", "boxes-on-bees", "pped",
         "loco", "visa", "noaa-psnf", "everwatch", "armbench", "channel-islands",
         "island-conservation", "publaynet"]

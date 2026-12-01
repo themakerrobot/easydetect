@@ -218,7 +218,14 @@ def _unpack(url: str, archive: Path, dest: Path, keep: bool = False) -> Path:
     if archive.name.endswith(".zip"):
         _unzip(archive, tmp)
     else:
-        _run(["tar", "-xf", archive, "-C", tmp])
+        try:
+            _run(["tar", "-xf", archive, "-C", tmp])
+        except subprocess.CalledProcessError:
+            # a broken download: gone, so the next try fetches it afresh
+            archive.unlink(missing_ok=True)
+            archive.with_name(archive.name + ".ok").unlink(missing_ok=True)
+            shutil.rmtree(tmp, ignore_errors=True)
+            raise
     shutil.rmtree(dest, ignore_errors=True)
     tmp.rename(dest)
     marker.touch()

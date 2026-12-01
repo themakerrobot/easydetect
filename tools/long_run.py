@@ -310,7 +310,75 @@ HUB_L = ["coco", "construction-ppe", "taco", "pped", "gwhd", "loco", "boxes-on-b
          "rf100-paper-parts", "fashionpedia", "rf100-fish-market-ggjso", "everwatch",
          "noaa-psnf", "armbench", "publaynet", "island-conservation", "caltech-camera-traps",
          "fathomnet", "doclaynet", "channel-islands"]
-HUB_LARGE = [(f"hubl-{_k}-640", ["hub", _k, "640", "l"], [f"hub-{_k}-640"]) for _k in HUB_L]
+#: then every other dataset, fewest training pictures first (Open Images, at
+#: 1.5 million, is left out); there ed-l is published only where it scores
+#: above the dataset's ed-s at 640, as a small set can favour the smaller model
+HUB_L_REST = [
+    "rf100-cells-uyemf", "rf100-bacteria-ptywi", "rf100-marbles",
+    "rf100-valentines-chocolate", "rf100vl-invoice-processing",
+    "rf100-farcry6-videogame", "rf100-tweeter-posts", "rf100-thermal-cheetah-my4dp",
+    "rf100-circuit-voltages", "bbbc039", "rf100-secondary-chains",
+    "rf100-mask-wearing-608pr", "rf100-solar-panels-taxvb",
+    "rf100-soccer-players-5fuqs", "rf100vl-car-logo-detection", "rf100vl-deepfruits",
+    "rf100vl-dataconvert", "rf100-x-ray-rheumatology",
+    "rf100-thermal-dogs-and-people-x6ejw", "rf100-sedimentary-features-9eosf",
+    "rf100-gauge-u2lwv", "rf100vl-crystal-clean-brain-tumors-mri-dataset",
+    "rf100vl-orgharvest", "rf100-shark-teeth-5atku", "rf100-chess-pieces-mjzgj", "bccd",
+    "rf100-mitosis-gjs3g", "rf100vl-wheel-defect-detection", "rf100vl-grapes-5",
+    "rf100-avatar-recognition-nuexe", "rf100vl-13-lkc01", "rf100vl-aerial-airport",
+    "rf100vl-exploratorium-daphnia", "rf100-axial-mri", "rf100vl-everdaynew",
+    "rf100vl-tube", "rf100-signatures-xc8up", "rf100vl-ism-band-packet-detection",
+    "rf100-activity-diagrams-qdobr", "rf100vl-screwdetectclassification",
+    "rf100vl-weeds4", "rf100-peanuts-sd4kf", "rf100vl-zebrasatasturias",
+    "rf100-cavity-rs0uf", "rf100vl-ball", "rf100vl-human-detection-in-floods",
+    "rf100vl-sssod", "rf100vl-conveyor-t-shirts", "rf100-pills-sxdht",
+    "rf100-aerial-spheres", "rf100-wall-damage", "rf100-bone-fracture-7fylg",
+    "rf100vl-urine-analysis1", "rf100vl-canalstenosis",
+    "rf100vl-lacrosse-object-detection", "rf100-cotton-20xz5",
+    "rf100vl-the-dreidel-project", "rf100vl-penguin-finder-seg",
+    "rf100vl-buoy-onboarding", "rf100vl-ufba-425", "rf100vl-orionproducts",
+    "artf-clothes", "rf100-tweeter-profile", "rf100-coral-lwptl", "rf100vl-train",
+    "rf100vl-jellyfish", "rf100vl-aquarium-combined", "rf100-aquarium-qlnqy",
+    "rf100-furniture-ngpea", "rf100-halo-infinite-angel-videogame",
+    "rf100vl-water-meter", "rf100vl-all-elements", "rf100-apples-fvpl5",
+    "rf100-road-traffic", "rf100-4-fold-defect", "rf100-sign-language-sokdr",
+    "rf100-pests-2xlvx", "rf100vl-infraredimageofpowerequipment",
+    "rf100vl-wildfire-smoke", "rf100-smoke-uvylj", "rf100-printed-circuit-board",
+    "rf100vl-label-printing-defect-version-2", "rf100-currency-v4f8j", "nuinsseg",
+    "bbbc038", "rf100-street-work", "rf100vl-nih-xray", "rf100-people-in-paintings",
+    "rf100-hand-gestures-jps7z",
+    "rf100vl-apoce-aerial-photographs-for-object-detection-of-construction-equipment",
+    "rf100vl-varroa-mites-detection-test-set", "rf100-circuit-elements",
+    "rf100-aerial-pool", "rf100-insects-mytwu", "rf100-animals-ij5d2",
+    "rf100vl-uavdet-small", "rf100vl-aircraft-turnaround-dataset", "rf100-cell-towers",
+    "rf100vl-tomatoes-2", "rf100-cotton-plant-disease", "rf100vl-xray",
+    "rf100-truck-movement", "rf100-peixos-fish", "rf100-weed-crop-aerial",
+    "rf100vl-grccs", "rf100vl-macro-segmentation", "rf100-corrosion-bi3q3",
+    "rf100vl-football-player-detection", "rf100vl-bibdetection", "rf100vl-dentalai",
+    "rf100vl-new-defects-in-wood", "rf100-document-parts", "rf100vl-into-the-vale",
+    "rf100-cable-damage", "rf100-asbestos", "msu-apples", "rf100-trail-camera",
+    "rf100-poker-cards-cxcvz", "rf100vl-pill", "rf100vl-2024-frc",
+    "rf100-construction-safety-gsnvb", "rf100vl-wb-prova",
+    "rf100vl-clashroyalechardetector", "rf100vl-l10ul502",
+    "rf100vl-electric-pylon-detection-in-rsi", "rf100vl-needle-base-tip-min-max",
+    "rf100vl-deeppcb", "rf100-lettuce-pallets", "rf100-aerial-cows", "rf100-phages",
+    "rf100-team-fight-tactics", "rf100vl-aerial-sheep",
+    "rf100vl-speech-bubbles-detection", "rf100vl-defect-detection",
+    "rf100vl-roboflow-trained-dataset", "rf100-road-signs-6ih4y",
+    "rf100vl-sea-cucumbers-new-tiles", "rf100vl-smd-components",
+    "rf100vl-countingpills", "rf100-stomata-cells", "rf100-parasites-1s07h",
+    "rf100vl-mahjong", "rf100-soda-bottles", "rf100-leaf-disease-nsdsr",
+    "rf100-grass-weeds", "rf100vl-recode-waste", "rf100-csgo-videogame", "visa",
+    "rf100-washroom-rf1fa", "rf100-abdomen-mri", "rf100-robomasters-285km",
+    "rf100-radio-signal", "rf100vl-floating-waste", "rf100-gynecology-mri",
+    "rf100-acl-x-ray", "rf100vl-asphaltdistressdetection", "rf100vl-cod-mw-warzone",
+    "rf100-excavators-czvg9", "plantdoc", "rf100vl-marine-sharks",
+    "rf100-apex-videogame", "rf100-vehicles-q0x2v", "rf100vl-x-ray-id",
+    "rf100-liver-disease", "rf100vl-actions", "rf100-digits-t2eg6", "swinepose",
+    "rf100-wine-labels", "rf100-cloud-types", "rf100vl-fruitjes", "coco-text", "lvis",
+    "izembek"]
+HUB_LARGE = [(f"hubl-{_k}-640", ["hub", _k, "640", "l"], [f"hub-{_k}-640"])
+             for _k in HUB_L + HUB_L_REST]
 
 
 def _after_needs(steps: list, extra: list) -> list:
@@ -884,7 +952,8 @@ def step_hub(root: Path, args, key: str, size: str, variant: str = "s") -> None:
                 patience=patience, queries=queries))
     _run([PY, "-u", str(HERE / "hub_publish.py"), "--weights", str(best), "--data", str(train),
           "--dataset", key, "--size", str(size), "--stage", str(root / "hub-stage"),
-          *(["--score-data", str(scored)] if scored else [])])
+          *(["--score-data", str(scored)] if scored else []),
+          *(["--beat", f"ed-s-{size}"] if variant != "s" else [])])
 
 
 def _hub_weights(root: Path, args, key: str, size: int) -> tuple[Path, Path, Path | None]:

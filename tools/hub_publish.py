@@ -765,6 +765,8 @@ def main() -> int:
     parser.add_argument("--stage", default="~/hub-stage", help="where the files are built")
     parser.add_argument("--limit", type=int, help="val pictures to score (a quick try)")
     parser.add_argument("--dry-run", action="store_true", help="build, do not upload")
+    parser.add_argument("--beat", help="publish only if it scores above this model of the same "
+                        "dataset in the repo (e.g. ed-s-640 for an ed-l)")
     args = parser.parse_args()
     sys.stdout.reconfigure(line_buffering=True)
     if args.refresh_samples:
@@ -821,6 +823,18 @@ def main() -> int:
     from huggingface_hub.utils import EntryNotFoundError
 
     api = HfApi()
+    if args.beat:
+        try:
+            listed = json.loads(Path(hf_hub_download(args.repo, "index.json",
+                                                     force_download=True)).read_text())
+        except EntryNotFoundError:
+            listed = {}
+        rival = listed.get(f"{args.dataset}/{args.beat}{TASKS[args.task][0]}") or {}
+        theirs, ours = rival.get("score"), info.get("score")
+        number = (int, float)
+        if isinstance(theirs, number) and not (isinstance(ours, number) and ours > theirs):
+            print(f"{key}: {ours} is not above {args.beat}'s {theirs}; not published")
+            return 0
     if not args.dry_run:
         api.upload_folder(folder_path=str(folder), path_in_repo=key, repo_id=args.repo,
                           commit_message=f"{key}")

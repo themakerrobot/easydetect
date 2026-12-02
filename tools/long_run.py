@@ -303,7 +303,7 @@ HUB_TASKS = [
 #: the hub's classifiers (tools/hub_cls.py): a dataset's boxes cut out, or a
 #: classification set, published as <key>/ed-s-224-cls; each needs only its
 #: data (laid out again if it is not there), not a step of the same run
-from hub_cls import FIRST as HUB_CLS  # noqa: E402
+from hub_cls import ALL as HUB_CLS  # noqa: E402
 
 HUB_CLASSIFY = [(f"hub-cls-{_k}", ["hub-cls", _k], []) for _k in HUB_CLS]
 
@@ -924,14 +924,14 @@ def step_hub_seg_train(root: Path, args, key: str) -> None:
 def step_hub_cls(root: Path, args, key: str) -> None:
     """A classifier of ``key``'s objects (its boxes cut out; MNIST as it is),
     ed-s at 224 px, published as <key>/ed-s-224-cls."""
-    from hub_cls import NO_FLIP, crops, mnist
+    from hub_cls import IDX_SETS, NATIVE, NO_FLIP, crops, native
 
     from easydetect import Classifier
     from easydetect.classify import scan_folder
 
     hub_root = Path(args.hub_root).expanduser()
-    if key == "mnist":
-        data = mnist(hub_root / "mnist")
+    if key in IDX_SETS or key in NATIVE:
+        data = native(key, hub_root / key)
     else:
         detect = (Path(args.coco).expanduser() / "data.yaml" if key == "coco"
                   else _hub_data(args, key)[0])

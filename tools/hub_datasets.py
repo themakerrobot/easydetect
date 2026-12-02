@@ -233,6 +233,72 @@ DATASETS = {
         "note": "A classification set (digits 0-9 on 28 x 28 pictures): a classifier only. "
                 "Its 10,000 test pictures score it.",
     },
+    "fashion-mnist": {
+        "title": "Fashion-MNIST (clothes)",
+        "license": "MIT",
+        "source": "https://github.com/zalandoresearch/fashion-mnist",
+        "attribution": "Fashion-MNIST, Zalando SE, MIT licence.",
+        "citation": "H. Xiao, K. Rasul, R. Vollgraf. Fashion-MNIST: a Novel Image Dataset for "
+                    "Benchmarking Machine Learning Algorithms. arXiv:1708.07747, 2017.",
+        "note": "A classification set (ten kinds of clothes on 28 x 28 pictures): a classifier "
+                "only. Its 10,000 test pictures score it.",
+    },
+    "kmnist": {
+        "title": "Kuzushiji-MNIST (classical Japanese letters)",
+        "license": "CC BY-SA 4.0",
+        "source": "https://github.com/rois-codh/kmnist",
+        "attribution": '"KMNIST Dataset" (created by CODH), adapted from "Kuzushiji Dataset" '
+                       "(created by NIJL and others), doi:10.20676/00000341. CC BY-SA 4.0.",
+        "citation": "T. Clanuwat, M. Bober-Irizar, A. Kitamoto, A. Lamb, K. Yamamoto, D. Ha. "
+                    "Deep Learning for Classical Japanese Literature. arXiv:1812.01718, 2018.",
+        "note": "A classification set (ten hiragana in cursive on 28 x 28 pictures): a "
+                "classifier only. Its 10,000 test pictures score it.",
+    },
+    "eurosat": {
+        "title": "EuroSAT (land from satellites)",
+        "license": "MIT",
+        "source": "https://github.com/phelber/EuroSAT",
+        "attribution": "EuroSAT, P. Helber, B. Bischke, A. Dengel, D. Borth, MIT licence; "
+                       "contains modified Copernicus Sentinel data.",
+        "citation": "P. Helber, B. Bischke, A. Dengel, D. Borth. EuroSAT: A Novel Dataset and "
+                    "Deep Learning Benchmark for Land Use and Land Cover Classification. IEEE "
+                    "JSTARS 12(7), 2019.",
+        "note": "A classification set (ten kinds of land on 64 x 64 Sentinel-2 tiles): a "
+                "classifier only. A fifth of each kind, by file name, scores it.",
+    },
+    "caltech-101": {
+        "title": "Caltech 101 (objects)",
+        "license": "CC BY 4.0",
+        "source": "https://data.caltech.edu/records/mzrjq-6wc02",
+        "attribution": "Caltech 101, F.-F. Li, M. Andreeto, M. Ranzato, P. Perona "
+                       "(CaltechDATA), CC BY 4.0.",
+        "citation": "F.-F. Li, M. Andreeto, M. Ranzato, P. Perona. Caltech 101 (1.0). "
+                    "CaltechDATA, 2022. doi:10.22002/D1.20086.",
+        "note": "A classification set: a classifier only. Its background class and "
+                "Faces_easy (the Faces pictures cut closer) are left out; a fifth of each "
+                "class, by file name, scores it.",
+    },
+    "rock-paper-scissors": {
+        "title": "Rock Paper Scissors (hands)",
+        "license": "CC BY 2.0",
+        "source": "https://laurencemoroney.com/datasets.html",
+        "attribution": "Rock Paper Scissors dataset, Laurence Moroney (laurencemoroney.com), "
+                       "CC BY 2.0.",
+        "citation": "L. Moroney. Rock Paper Scissors Dataset. laurencemoroney.com, 2019.",
+        "note": "A classification set (computer-drawn hands): a classifier only. Its own "
+                "test set scores it.",
+    },
+    "quickdraw": {
+        "title": "Quick, Draw! (drawings)",
+        "license": "CC BY 4.0",
+        "source": "https://github.com/googlecreativelab/quickdraw-dataset",
+        "attribution": "The Quick, Draw! Dataset, Google, CC BY 4.0.",
+        "citation": "J. Jongejan, H. Rowley, T. Kawashima, J. Kim, N. Fox-Gieg. The Quick, "
+                    "Draw! A.I. Experiment. quickdraw.withgoogle.com, 2016.",
+        "note": "A classification set (345 things drawn in 20 seconds, as 28 x 28 pictures): "
+                "a classifier only. It keeps the first 2,200 drawings of each, the last 200 "
+                "of them to score it.",
+    },
     "textocr": {
         "title": "TextOCR (words in pictures)",
         "license": "CC BY 4.0 (annotations); pictures from Open Images, CC BY 2.0",
@@ -424,14 +490,15 @@ CATEGORIES = {
     # first on the page: a few clear, everyday classes, quick to show what a
     # detector does (a webcam and hands, cards, coins, animals, furniture);
     # full keys, listed ahead of their own category
-    "Getting started": "mnist rf100-furniture-ngpea rf100-animals-ij5d2 rf100-hand-gestures-jps7z  "
+    "Getting started": "mnist fashion-mnist quickdraw rock-paper-scissors  "
+                       "rf100-furniture-ngpea rf100-animals-ij5d2 rf100-hand-gestures-jps7z  "
                        "rf100-uno-deck rf100-chess-pieces-mjzgj rf100-coins-1apki  "
                        "rf100-currency-v4f8j rf100-digits-t2eg6 rf100-soda-bottles  "
                        "rf100-aquarium-qlnqy rf100-road-signs-6ih4y rf100-mask-wearing-608pr  "
                        "rf100-apples-fvpl5 rf100-poker-cards-cxcvz rf100vl-fruitjes  "
                        "rf100vl-ball rf100vl-the-dreidel-project rf100vl-mahjong msu-apples  "
                        "artf-clothes",
-    "General objects": "coco openimages lvis",
+    "General objects": "coco openimages lvis caltech-101",
     "Everyday objects": "fashionpedia chess-pieces-mjzgj coins-1apki currency-v4f8j  "
                         "furniture-ngpea marbles poker-cards-cxcvz soda-bottles uno-deck  "
                         "valentines-chocolate washroom-rf1fa wine-labels pills-sxdht  "
@@ -452,14 +519,15 @@ CATEGORIES = {
                               "grass-weeds leaf-disease-nsdsr peanuts-sd4kf weed-crop-aerial",
     "Underwater": "noaa-psnf fathomnet aquarium-qlnqy coral-lwptl underwater-objects-5v7p8  "
                   "underwater-pipes-4ng4t peixos-fish fish-market-ggjso",
-    "Aerial and earth": "everwatch izembek aerial-cows aerial-pool aerial-spheres  "
+    "Aerial and earth": "eurosat everwatch izembek aerial-cows aerial-pool aerial-spheres  "
                         "solar-panels-taxvb sedimentary-features-9eosf",
     "Medical and microscopy": "bbbc039 bbbc038 nuinsseg bccd abdomen-mri acl-x-ray axial-mri  "
                               "bacteria-ptywi bone-fracture-7fylg brain-tumor-m2pbp  "
                               "cavity-rs0uf cells-uyemf gynecology-mri liver-disease  "
                               "mitosis-gjs3g parasites-1s07h phages stomata-cells  "
                               "x-ray-rheumatology",
-    "Documents and screens": "textocr coco-text doclaynet publaynet activity-diagrams-qdobr  "
+    "Documents and screens": "textocr coco-text kmnist doclaynet publaynet  "
+                             "activity-diagrams-qdobr  "
                              "document-parts  "
                              "signatures-xc8up paper-parts tweeter-posts tweeter-profile  "
                              "number-ops digits-t2eg6",

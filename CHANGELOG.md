@@ -4,6 +4,7 @@
 
 - `Classifier.train(on_epoch_end=...)` hears each epoch's row (loss, top-1,
   top-5, seconds) as it is written, for an app drawing the curve.
+- `ClsResult.plot()` writes its classes large enough to read on a small picture.
 
 ## 0.8.0
 

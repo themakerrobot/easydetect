@@ -148,7 +148,7 @@ class ClsResult:
         if self.orig_img is None:
             raise EasyDetectError("no picture kept with this result")
         img = self.orig_img.copy()
-        scale = max(img.shape[:2]) / 640
+        scale = max(max(img.shape[:2]) / 640, 0.5)     # small pictures: still readable
         for row, item in enumerate(self.summary(3)):
             text = f"{item['name']} {item['confidence']:.2f}"
             y = int((28 + 30 * row) * scale)

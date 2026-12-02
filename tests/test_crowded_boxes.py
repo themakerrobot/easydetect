@@ -4,16 +4,18 @@ sparse one: the loss and the matcher never build a (boxes x boxes) matrix."""
 
 from __future__ import annotations
 
-import torch
+import pytest
 
-from easydetect.nn.ops import (
+torch = pytest.importorskip("torch")
+
+from easydetect.nn.ops import (  # noqa: E402
     box_cxcywh_to_xyxy,
     box_iou,
     box_iou_aligned,
     generalized_box_iou,
     generalized_box_iou_aligned,
 )
-from easydetect.utils.loss import HungarianMatcher
+from easydetect.utils.loss import HungarianMatcher  # noqa: E402
 
 
 def test_paired_iou_is_the_diagonal_of_the_matrix():

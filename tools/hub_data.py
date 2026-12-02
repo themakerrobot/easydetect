@@ -128,6 +128,10 @@ URLS = {
     "oxford-pets-images": "https://thor.robots.ox.ac.uk/pets/images.tar.gz",
     "oxford-pets-annotations": "https://thor.robots.ox.ac.uk/pets/annotations.tar.gz",
     "caucafall": "https://data.mendeley.com/public-api/zip/7w7fccy7ky/download/5",
+    "textocr-train": "https://dl.fbaipublicfiles.com/textvqa/data/textocr/TextOCR_0.1_train.json",
+    "textocr-val": "https://dl.fbaipublicfiles.com/textvqa/data/textocr/TextOCR_0.1_val.json",
+    "textocr-images": "https://dl.fbaipublicfiles.com/textvqa/images/train_val_images.zip",
+    "pyro-sdis": "https://huggingface.co/datasets/pyronear/pyro-sdis/resolve/main/data/",
     # D-Fire's share is a OneDrive page: saved by hand into the dataset's folder
     "d-fire": "https://1drv.ms/u/c/c0bd25b6b048b01d/EbLgD7bES4FDvUN37Grxn8QBF5gIBBc7YV2qklF08GCiBw",
 }
@@ -1784,6 +1788,69 @@ def d_fire(folder: Path) -> Path:
     return lay.finish(names)
 
 
+def textocr(folder: Path) -> Path:
+    """Words in pictures of signs, labels, covers and screens (TextOCR, Meta:
+    annotations CC BY 4.0, pictures from Open Images, CC BY 2.0): every word
+    boxed as one class, text, legible or not; its own train and val lists."""
+    images = _unpack(URLS["textocr-images"], folder / "images.zip", folder / "src")
+    where = {p.name: p for p in images.rglob("*.jpg")}
+    lay = Layout(folder)
+    for split in ("train", "val"):
+        ann = json.loads(_fetch(URLS[f"textocr-{split}"], folder / f"{split}.json").read_text())
+        by_image = defaultdict(list)
+        for a in ann["anns"].values():
+            by_image[a["image_id"]].append(a)
+        for i, im in sorted(ann["imgs"].items()):
+            picture = where.get(Path(im["file_name"]).name)
+            if picture is None:
+                continue
+            w, h = float(im["width"]), float(im["height"])
+            rows = [r for a in by_image[i] for x, y, bw, bh in [a["bbox"]]
+                    for r in [box(0, x, y, x + bw, y + bh, w, h)] if r]
+            lay.add(split, picture, rows)
+    return lay.finish(["text"])
+
+
+#: Pyro-SDIS's Parquet files: its three train shards and one val
+PYRO_SHARDS = {"train": [f"train-0000{k}-of-00003.parquet" for k in range(3)],
+               "val": ["val-00000-of-00001.parquet"]}
+
+
+def pyro_sdis(folder: Path) -> Path:
+    """Wildfire smoke seen from Pyronear's watch cameras in France (Pyro-SDIS,
+    Apache-2.0): one class, smoke, with the system's false alarms as pictures
+    with none; its own train and val, from the Parquet copy on Hugging Face."""
+    import pyarrow.parquet as pq
+
+    pages, lay = folder / "pictures", Layout(folder)
+    for split, shards in PYRO_SHARDS.items():
+        (pages / split).mkdir(parents=True, exist_ok=True)
+        for shard in shards:
+            note = folder / ".shards" / f"{shard}.json"
+            if not note.exists():
+                local = _fetch(URLS["pyro-sdis"] + shard, folder / ".shards" / shard)
+                made, pf = [], pq.ParquetFile(local)
+                for g in range(pf.num_row_groups):
+                    for row in pf.read_row_group(g).to_pylist():
+                        name = Path(row.get("image_name") or f"{len(made):06d}.jpg").name
+                        picture = pages / split / name
+                        picture.write_bytes(row["image"]["bytes"])
+                        made.append([picture.name, row.get("annotations") or ""])
+                note.write_text(json.dumps(made))
+                local.unlink(missing_ok=True)
+                local.with_name(local.name + ".ok").unlink(missing_ok=True)
+            for name, text in json.loads(note.read_text()):
+                rows = []
+                for line in text.splitlines():
+                    parts = line.split()
+                    if len(parts) >= 5 and parts[0] in ("0", "1"):     # v1.0 named smoke 1
+                        cx, cy, w, h = map(float, parts[1:5])
+                        if w > 0 and h > 0:
+                            rows.append((0, cx, cy, w, h))
+                lay.add(split, pages / split / name, rows)
+    return lay.finish(["smoke"])
+
+
 def rf100vl_all(root: Path) -> Path:
     """Every RF100-VL dataset of ``RF100VL_SETS`` laid out under
     ``<root>/rf100vl/<name>/``, from its authors' parquet files (42 GB, the
@@ -1904,7 +1971,7 @@ MAKERS = {"bccd": bccd, "plantdoc": plantdoc, "gwhd": gwhd, "taco": taco,
           "everwatch": everwatch, "visa": visa,
           "channel-islands": channel_islands, "island-conservation": island_conservation,
           "publaynet": publaynet, "oxford-pets": oxford_pets, "caucafall": caucafall,
-          "d-fire": d_fire}
+          "d-fire": d_fire, "textocr": textocr, "pyro-sdis": pyro_sdis}
 
 
 #: what a prefetch fetches, in two lanes at once: the quick ones (training
@@ -1922,13 +1989,15 @@ MORE = ["coco-text", "bbbc038", "nuinsseg", "ena24", "boxes-on-bees",
         # the fourth: more camera traps, and document layout
         "channel-islands", "island-conservation", "publaynet",
         # the fifth: pets with masks; the sixth: fire and smoke, and falls
-        "oxford-pets", "d-fire", "caucafall"]
+        "oxford-pets", "d-fire", "caucafall",
+        # the seventh: words in pictures, and wildfire smoke
+        "textocr", "pyro-sdis"]
 NEW = ["ap10k", "fashionpedia", "izembek", "fathomnet", *RF100VL_SETS, *MORE]
 QUICK += ["ap10k", "coco-text", "bbbc038", "nuinsseg", "msu-apples", "swinepose", "bbbc039",
-          "artf-clothes", "oxford-pets", "d-fire"]
+          "artf-clothes", "oxford-pets", "d-fire", "pyro-sdis"]
 BIG += ["fashionpedia", "izembek", "fathomnet", *RF100VL_SETS, "ena24", "boxes-on-bees", "pped",
         "loco", "visa", "noaa-psnf", "everwatch", "armbench", "channel-islands",
-        "island-conservation", "publaynet", "caucafall"]
+        "island-conservation", "publaynet", "caucafall", "textocr"]
 ORDER = QUICK + BIG
 
 

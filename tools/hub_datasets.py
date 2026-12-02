@@ -222,6 +222,26 @@ DATASETS = {
         "citation": "C. Mayershofer, D.-M. Holm, B. Molter, J. Fottner. LOCO: Logistics Objects  "
                     "in Context. ICMLA 2020.",
     },
+    "textocr": {
+        "title": "TextOCR (words in pictures)",
+        "license": "CC BY 4.0 (annotations); pictures from Open Images, CC BY 2.0",
+        "source": "https://textvqa.org/textocr/dataset/",
+        "attribution": "TextOCR annotations (Meta AI), CC BY 4.0; pictures from Open Images "
+                       "(Flickr), CC BY 2.0.",
+        "citation": "A. Singh et al. TextOCR: Towards large-scale end-to-end reasoning for "
+                    "arbitrary-shaped scene text. CVPR 2021.",
+        "note": "Every word is boxed, legible or not, as one class: text.",
+    },
+    "pyro-sdis": {
+        "title": "Pyro-SDIS (wildfire smoke)",
+        "license": "Apache-2.0",
+        "source": "https://huggingface.co/datasets/pyronear/pyro-sdis",
+        "attribution": "Pyro-SDIS, Pyronear and its SDIS partners, Apache-2.0.",
+        "citation": "Pyronear. Pyro-SDIS: a wildfire smoke detection dataset. Hugging Face, "
+                    "2026.",
+        "note": "Smoke far off, from hilltop watch cameras; the pictures with none are the "
+                "system's past false alarms.",
+    },
     "d-fire": {
         "title": "D-Fire (fire and smoke)",
         "license": "CC0 1.0",
@@ -405,7 +425,7 @@ CATEGORIES = {
                         "furniture-ngpea marbles poker-cards-cxcvz soda-bottles uno-deck  "
                         "valentines-chocolate washroom-rf1fa wine-labels pills-sxdht  "
                         "lettuce-pallets",
-    "People, safety and traffic": "d-fire caucafall pped construction-ppe  "
+    "People, safety and traffic": "d-fire pyro-sdis caucafall pped construction-ppe  "
                                   "construction-safety-gsnvb  "
                                   "mask-wearing-608pr hand-gestures-jps7z sign-language-sokdr  "
                                   "people-in-paintings soccer-players-5fuqs  "
@@ -428,7 +448,7 @@ CATEGORIES = {
                               "cavity-rs0uf cells-uyemf gynecology-mri liver-disease  "
                               "mitosis-gjs3g parasites-1s07h phages stomata-cells  "
                               "x-ray-rheumatology",
-    "Documents and screens": "coco-text doclaynet publaynet activity-diagrams-qdobr  "
+    "Documents and screens": "textocr coco-text doclaynet publaynet activity-diagrams-qdobr  "
                              "document-parts  "
                              "signatures-xc8up paper-parts tweeter-posts tweeter-profile  "
                              "number-ops digits-t2eg6",

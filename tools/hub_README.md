@@ -108,6 +108,20 @@ it is. Or do it all in a browser: the
 and labels images, trains, shows the numbers, and writes the upload folder for
 `models/` with its README filled in from the run.
 
+## easydetect lab for Windows, offline — [`release/`](./release)
+
+The lab as one zip for a classroom laptop with no internet: unzip it and
+double-click `start-lab-offline.bat`. Python, PyTorch and the weights are inside.
+
+| file | for |
+| --- | --- |
+| `easydetect-lab-<version>-offline-win64.zip` | any laptop: trains on the CPU |
+| `easydetect-lab-<version>-offline-win64-intel-gpu.zip` | Core Ultra and Arc: trains on the Intel GPU |
+
+Each comes with its `.sha256`; [`release/latest.json`](./release/latest.json)
+names the newest version. The same zips are on the
+[lab's GitHub releases](https://github.com/themakerrobot/easydetect-lab/releases).
+
 ## Layout
 
 ```
@@ -120,6 +134,7 @@ mobile_sam/  encoder.onnx  decoder.onnx  LICENSE    the segmenter (task="segment
 pose/        pose-s.onnx  pose-m.onnx  pose-l.onnx the keypoint models (task="pose")
 models/
   <name>/   best.xml  best.bin  labels.txt  README.md
+release/     easydetect-lab-<version>-offline-win64*.zip (+ .sha256)  latest.json
 ```
 
 `ed-n-320.pt` and `ed-s-320.pt` are the COCO checkpoints fine-tuned at 320 px

@@ -442,11 +442,18 @@ def quickdraw(folder: str | Path, workers: int = 16) -> Path:
 
 
 def native(key: str, folder: str | Path) -> Path:
-    """The classification set ``key`` (one of NATIVE, or mnist) under ``folder``."""
-    if key in IDX_SETS:
-        return idx_set(key, folder)
-    return {"eurosat": eurosat, "caltech-101": caltech101,
-            "rock-paper-scissors": rock_paper_scissors, "quickdraw": quickdraw}[key](folder)
+    """The classification set ``key`` (one of NATIVE, or mnist) under ``folder``;
+    one process at a time lays it out (another waits, then finds it ready)."""
+    import fcntl
+
+    folder = Path(folder).expanduser()
+    folder.mkdir(parents=True, exist_ok=True)
+    with open(folder / ".lock", "w") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        if key in IDX_SETS:
+            return idx_set(key, folder)
+        return {"eurosat": eurosat, "caltech-101": caltech101,
+                "rock-paper-scissors": rock_paper_scissors, "quickdraw": quickdraw}[key](folder)
 
 
 def main() -> int:

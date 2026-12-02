@@ -781,6 +781,9 @@ HUB_HEAVY = ("doclaynet", "caltech-camera-traps", "lvis", "openimages", "izembek
              "armbench", "noaa-psnf",
              "channel-islands", "island-conservation", "publaynet")
 
+#: classifiers that train alone: the most pictures
+HUB_CLS_HEAVY = ("coco", "quickdraw", "openimages")
+
 
 #: boxes a picture above which a dataset trains alone (it needs far more memory)
 HUB_DENSE = 40
@@ -799,7 +802,10 @@ def _dense(key: str, args) -> bool:
 
 def _light(what: list[str], args=None) -> bool:
     """A step that may train beside another: a hub dataset neither big nor
-    crowded with boxes."""
+    crowded with boxes, or a hub classifier (crops at most PER_CLASS a class)
+    but the ones with the most pictures."""
+    if what[0] == "hub-cls":
+        return what[1] not in HUB_CLS_HEAVY
     return (what[0] == "hub" and what[1] not in HUB_HEAVY
             and not (args is not None and _dense(what[1], args)))
 

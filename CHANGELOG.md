@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.1
+
+- `Classifier.train(on_epoch_end=...)` hears each epoch's row (loss, top-1,
+  top-5, seconds) as it is written, for an app drawing the curve.
+
 ## 0.8.0
 
 - Classification: `Classifier("ed-s").train(data="photos/")` trains on folders

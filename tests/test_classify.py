@@ -85,8 +85,11 @@ def trained(tmp_path_factory):
 
     root = tmp_path_factory.mktemp("cls")
     data = make_folder(root / "data")
+    rows = []
     best = train_classifier(data, root / "run", init="none", epochs=2, imgsz=64, batch=8,
-                            workers=0, device="cpu", log=lambda *a, **k: None)
+                            workers=0, device="cpu", log=lambda *a, **k: None,
+                            on_epoch_end=rows.append)
+    assert [r["epoch"] for r in rows] == [1, 2] and all("top1" in r and "loss" in r for r in rows)
     return data, best
 
 

@@ -146,12 +146,13 @@ def train_classifier(data: str | Path, out: str | Path, *, size: str = "s", init
                      weight_decay: float = 0.05, label_smoothing: float = 0.1,
                      fliplr: float = 0.5, workers: int = 4, freeze: int = 0, patience: int = 10,
                      device=None, amp: bool = True, seed: int = 0, resume: bool = False,
-                     log=print, on_progress=None) -> Path:
+                     log=print, on_progress=None, on_epoch_end=None) -> Path:
     """Train on ``data`` (see ``scan_folder``), write the run to ``out``
     (results.csv, run.json, last.pt, best.pt, best.onnx) and return ``best.pt``.
     ``on_progress`` hears about once a second ``{"phase": "classify", "epoch",
     "epochs", "step", "steps", "seconds"}``, and after each epoch the same with
-    ``"top1"``."""
+    ``"top1"``. ``on_epoch_end`` gets each epoch's row of results.csv (epoch,
+    loss, lr, seconds, top1, top5, ...) once it is written."""
     from .data.dataset import worker_context
     from .devices import bf16_supported, default_device
     from .trainer import ModelEMA, _one_thread_per_worker, seed_everything
@@ -269,6 +270,8 @@ def train_classifier(data: str | Path, out: str | Path, *, size: str = "s", init
             if new:
                 w.writeheader()
             w.writerow(row)
+        if on_epoch_end is not None:
+            on_epoch_end(dict(row))
         torch.save({"net": net.state_dict(), "model": ema.module.state_dict(),
                     "ema_updates": ema.updates, "optimizer": opt.state_dict(), "epoch": epoch,
                     "best": best, "stale": stale}, last)

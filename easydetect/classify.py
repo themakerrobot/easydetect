@@ -352,7 +352,7 @@ class Classifier:
               lr: float = 1e-3, device: str | None = None, project: str | Path = "runs/classify",
               name: str = "train", workers: int = 4, freeze: int = 0, patience: int = 10,
               fliplr: float = 0.5, resume: bool = False, seed: int = 0, on_progress=None,
-              **_) -> Path:
+              on_epoch_end=None, **_) -> Path:
         """Train on ``data`` (a folder of class folders, see :func:`scan_folder`)
         from this model's weights: the detector's backbone for ed-s/m/l, or a
         classifier ``.pt`` to fine-tune (its head is kept when the classes are
@@ -373,6 +373,7 @@ class Classifier:
                                 imgsz=imgsz, batch=batch, lr=lr, device=device,
                                 workers=workers, freeze=freeze, patience=patience,
                                 fliplr=fliplr, resume=resume, seed=seed,
+                                on_epoch_end=on_epoch_end,
                                 log=print if self.verbose else (lambda *a, **k: None),
                                 on_progress=on_progress)
         self.base = None

@@ -222,6 +222,17 @@ DATASETS = {
         "citation": "C. Mayershofer, D.-M. Holm, B. Molter, J. Fottner. LOCO: Logistics Objects  "
                     "in Context. ICMLA 2020.",
     },
+    "mnist": {
+        "title": "MNIST (handwritten digits)",
+        "license": "CC BY-SA 3.0",
+        "source": "https://yann.lecun.com/exdb/mnist/",
+        "attribution": "The MNIST database of handwritten digits, Y. LeCun, C. Cortes and "
+                       "C. J. C. Burges, CC BY-SA 3.0.",
+        "citation": "Y. LeCun, L. Bottou, Y. Bengio, P. Haffner. Gradient-based learning "
+                    "applied to document recognition. Proceedings of the IEEE 86(11), 1998.",
+        "note": "A classification set (digits 0-9 on 28 x 28 pictures): a classifier only. "
+                "Its 10,000 test pictures score it.",
+    },
     "textocr": {
         "title": "TextOCR (words in pictures)",
         "license": "CC BY 4.0 (annotations); pictures from Open Images, CC BY 2.0",
@@ -413,7 +424,7 @@ CATEGORIES = {
     # first on the page: a few clear, everyday classes, quick to show what a
     # detector does (a webcam and hands, cards, coins, animals, furniture);
     # full keys, listed ahead of their own category
-    "Getting started": "rf100-furniture-ngpea rf100-animals-ij5d2 rf100-hand-gestures-jps7z  "
+    "Getting started": "mnist rf100-furniture-ngpea rf100-animals-ij5d2 rf100-hand-gestures-jps7z  "
                        "rf100-uno-deck rf100-chess-pieces-mjzgj rf100-coins-1apki  "
                        "rf100-currency-v4f8j rf100-digits-t2eg6 rf100-soda-bottles  "
                        "rf100-aquarium-qlnqy rf100-road-signs-6ih4y rf100-mask-wearing-608pr  "

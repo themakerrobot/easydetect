@@ -1,13 +1,13 @@
 // Apache-2.0
 /* The "try it" page: pick a hub model (or drop your own .onnx), then a picture,
    a video or the webcam. Everything runs in this page (js/engine.js). */
-import { runtime, preferred, fetchModel, headKind, Model, render, colour, live as live$, ENCODER, SAM_DECODER, POSE } from "./engine.js";
+import { runtime, preferred, fetchModel, headKind, Model, render, colour, topk, live as live$, ENCODER, SAM_DECODER, POSE } from "./engine.js";
 
 const REPO = "leeyunjai/easydetect-hub";
 const RAW = `https://huggingface.co/${REPO}/resolve/main`;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const TASKS = ["detect", "segment", "pose"];
+const TASKS = ["detect", "segment", "pose", "classify"];
 const RANK = (v) => ["ed-n", "ed-s", "ed-m", "ed-l", "ed-x"].indexOf(v.model || "ed-s");
 const HEAD = { segment: "mask_decoder.onnx", pose: "pose.onnx" };
 
@@ -21,7 +21,7 @@ const T = {
     found: "Found", foundHint: "Click a name to hide it or show it again.",
     privacy: "Pictures and videos are processed in this browser only: nothing is uploaded. Models download once and stay in the browser.",
     save: "Save the result", hello: "Drop a picture or video here", hello2: "or turn on the webcam",
-    detect: "Detection", segment: "Segmentation", pose: "Keypoints", px: "px", int8: "8-bit",
+    detect: "Detection", segment: "Segmentation", pose: "Keypoints", classify: "Classification", px: "px", int8: "8-bit",
     loading: "Downloading", loadingRt: "Starting the runtime", ready: "Ready", noModel: "Pick a model first.",
     err: "Could not load: ", errList: "Could not read the model list from Hugging Face.",
     mineNeed: "Choose the detector's .onnx (the one without .pose / .mask_decoder in its name).",
@@ -43,7 +43,7 @@ const T = {
     found: "찾은 것", foundHint: "이름을 클릭하면 숨기거나 다시 표시합니다.",
     privacy: "사진과 영상은 이 브라우저 안에서만 처리되며, 어디에도 업로드되지 않습니다. 모델은 최초 1회 내려받아 브라우저에 저장됩니다.",
     save: "결과 저장", hello: "사진이나 영상을 여기에 끌어다 놓으십시오", hello2: "또는 웹캠을 켜십시오",
-    detect: "탐지", segment: "세그멘테이션", pose: "키포인트", px: "px", int8: "8비트",
+    detect: "탐지", segment: "세그멘테이션", pose: "키포인트", classify: "분류", px: "px", int8: "8비트",
     loading: "받는 중", loadingRt: "실행기 준비 중", ready: "준비되었습니다", noModel: "먼저 모델을 선택하십시오.",
     err: "불러오지 못했습니다: ", errList: "Hugging Face에서 모델 목록을 불러오지 못했습니다.",
     mineNeed: "탐지 모델 .onnx(이름에 .pose / .mask_decoder가 없는 파일)를 선택하십시오.",
@@ -96,8 +96,8 @@ async function loadList() {
   const d = S.list.find((x) => x.id === want) || S.list.find((x) => x.id === "coco") || S.list[0];
   S.ds = d.id;
   const v = variant && d.variants.find((x) => x.name === variant.replace(/-int8$/, ""));
-  if (v) { S.task = v.task; S.size = v.imgsz; S.model = v.model || "ed-s"; S.int8 = /-int8$/.test(variant); }
-  else { S.task = d.tasks[0]; S.size = 320; S.model = "ed-s"; S.int8 = false; }
+  if (v) { S.task = v.task; S.size = v.imgsz; S.kind = v.model || "ed-s"; S.int8 = /-int8$/.test(variant); }
+  else { S.task = d.tasks[0]; S.size = 320; S.kind = "ed-s"; S.int8 = false; }
   drawHub();
   loadHub();
 }
@@ -109,7 +109,7 @@ function prettyName(id, title) {
   return title.split(" (")[0].replace(" Dataset", "");
 }
 const dataset = () => S.list.find((x) => x.id === S.ds);
-const variant = () => { const d = dataset(); return d && (d.variants.find((v) => v.task === S.task && v.imgsz === S.size && (v.model || "ed-s") === (S.model || "ed-s")) || d.variants.find((v) => v.task === S.task && v.imgsz === S.size) || d.variants.find((v) => v.task === S.task)); };
+const variant = () => { const d = dataset(); return d && (d.variants.find((v) => v.task === S.task && v.imgsz === S.size && (v.model || "ed-s") === (S.kind || "ed-s")) || d.variants.find((v) => v.task === S.task && v.imgsz === S.size) || d.variants.find((v) => v.task === S.task)); };
 function stemOf(d, v) {
   const named = `${d.id}-${v.name}`;
   return !(v.files || []).length || v.files.some((f) => f.startsWith(named)) ? named : v.name;
@@ -249,7 +249,7 @@ async function analyse(src, still) {
 async function analyseOnce(model, src, still) {
   const w = src.width, h = src.height;
   const t0 = performance.now();
-  const raw = await model.detect(src);
+  const raw = model.task === "classify" ? { probs: await model.classify(src) } : await model.detect(src);
   const emb = model.task === "segment" ? await model.embed(src, w, h) : null;
   const job = { src, raw, emb, model };
   if (still) S.last = job;
@@ -261,6 +261,16 @@ async function analyseOnce(model, src, still) {
 async function finish({ src, raw, emb, model }) {
   if (model !== S.model) return;
   const w = src.width, h = src.height;
+  if (model.task === "classify") {
+    const top = []; top.top = topk(raw.probs);
+    const [cls, prob] = top.top[0] || [0, 0];
+    S.said = `${model.names[cls] ?? cls} ${prob.toFixed(2)}`;
+    render($("out"), src, top, model);
+    $("out").hidden = false; $("hello").hidden = true; $("save").disabled = false;
+    drawFound([], model);
+    S.count = 0; stat();
+    return;
+  }
   const all = model.boxes(raw, w, h, S.conf ?? model.conf);
   const dets = all.filter((d) => !S.hidden.has(d.cls));
   if (model.task === "pose" && model.pose) await model.keypoints(src, dets, { flip: !S.live });
@@ -272,7 +282,8 @@ async function finish({ src, raw, emb, model }) {
 }
 function stat() {
   const speed = S.live ? (S.fps ? t("fps").replace("{0}", S.fps.toFixed(1)) : "") : (S.ms ? t("ms").replace("{0}", Math.round(S.ms)) : "");
-  $("stat").textContent = `· ${t("count").replace("{n}", S.count || 0)}${speed ? " · " + speed : ""}`;
+  const what = S.model?.task === "classify" ? S.said || "" : t("count").replace("{n}", S.count || 0);
+  $("stat").textContent = `· ${what}${speed ? " · " + speed : ""}`;
 }
 
 function drawFound(all, model) {
@@ -377,7 +388,7 @@ $("ds").addEventListener("change", () => {
   S.int8 = false; drawHub(); loadHub();
 });
 $("tasks").addEventListener("click", (e) => { const b = e.target.closest("[data-task]"); if (!b) return; S.task = b.dataset.task; S.int8 = false; drawHub(); loadHub(); });
-$("sizes").addEventListener("click", (e) => { const b = e.target.closest("[data-size]"); if (!b) return; S.size = Number(b.dataset.size); S.model = b.dataset.model || "ed-s"; S.int8 = !!b.dataset.int8; drawHub(); loadHub(); });
+$("sizes").addEventListener("click", (e) => { const b = e.target.closest("[data-size]"); if (!b) return; S.size = Number(b.dataset.size); S.kind = b.dataset.model || "ed-s"; S.int8 = !!b.dataset.int8; drawHub(); loadHub(); });
 $("mineFiles").addEventListener("change", (e) => { addMine([...e.target.files]); e.target.value = ""; });
 $("mineTasks").addEventListener("click", (e) => { const b = e.target.closest("[data-mtask]"); if (!b) return; S.mine.task = b.dataset.mtask; drawMine(); loadMine(); });
 for (const [zone, on] of [[$("mineDrop"), (fs) => addMine(fs)], [$("stage"), (fs) => fs[0] && openFile(fs[0])]]) {
@@ -409,7 +420,7 @@ window.addEventListener("hashchange", () => {
   const v = name && d.variants.find((x) => x.name === name.replace(/-int8$/, ""));
   const int8 = /-int8$/.test(name || "");
   if (S.ds === d.id && v && v.task === S.task && v.imgsz === S.size && int8 === S.int8) return;
-  S.ds = d.id; if (v) { S.task = v.task; S.size = v.imgsz; S.model = v.model || "ed-s"; S.int8 = int8; } else { S.task = d.tasks[0]; S.size = 320; S.model = "ed-s"; S.int8 = false; }
+  S.ds = d.id; if (v) { S.task = v.task; S.size = v.imgsz; S.kind = v.model || "ed-s"; S.int8 = int8; } else { S.task = d.tasks[0]; S.size = 320; S.kind = "ed-s"; S.int8 = false; }
   if (S.src !== "hub") $("src").querySelector('[data-src="hub"]').click(); else { drawHub(); loadHub(); }
 });
 

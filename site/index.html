@@ -121,8 +121,9 @@ const T = {
     labNote: "Runs offline. Models you train are free for commercial use.",
     pf640: "Intel CPU 26 ms · NPU 38 ms (OpenVINO)", pf320: "Raspberry Pi 4B 318 ms", pfL: "Intel CPU 76 ms · NPU 74 ms (OpenVINO)", pf3: "code and base model", pf4b: "No PyTorch", pf4: "needed to run",
     ftAbout: "Real-time object detection for products, classrooms and robots.", ftUse: "Get started", ftModels: "Models", ftAll: "All models", ftLearn: "Learn", ftDocs: "Documentation",
-    tAll: "All tasks", detect: "Detection", segment: "Segmentation", pose: "Keypoints",
-    mDetect: "mAP50-95", mSegment: "mask mAP50-95", mPose: "OKS AP", boxScore: "box mAP50-95",
+    tAll: "All tasks", detect: "Detection", segment: "Segmentation", pose: "Keypoints", classify: "Classification",
+    mDetect: "mAP50-95", mSegment: "mask mAP50-95", mPose: "OKS AP", mClassify: "top-1", top5: "top-5", boxScore: "box mAP50-95",
+    clsNote: "Says what one picture shows: trained on this dataset's objects cut out of their boxes (or on a classification set).",
     fHead: "zip with the file it needs", cUnzip: "the zip you downloaded: unzip it into one folder, then the path inside",
     anyMask: "Any model draws masks with task=\"segment\" (MobileSAM, not trained or scored on this dataset).",
   },
@@ -158,8 +159,9 @@ const T = {
     labNote: "인터넷 없이 동작하며, 직접 학습한 모델은 상업적으로 자유롭게 사용할 수 있습니다.",
     pf640: "인텔 CPU 26 ms · NPU 38 ms (OpenVINO)", pf320: "라즈베리파이 4B 318 ms", pfL: "인텔 CPU 76 ms · NPU 74 ms (OpenVINO)", pf3: "코드 · 기본 모델", pf4b: "PyTorch 불필요", pf4: "실행 시",
     ftAbout: "제품, 교육, 로봇을 위한 실시간 물체 인식", ftUse: "시작하기", ftModels: "모델", ftAll: "전체 모델", ftLearn: "배우기", ftDocs: "문서",
-    tAll: "모든 타입", detect: "감지", segment: "세그멘테이션", pose: "포즈",
-    mDetect: "mAP50-95", mSegment: "마스크 mAP50-95", mPose: "OKS AP", boxScore: "상자 mAP50-95",
+    tAll: "모든 타입", detect: "감지", segment: "세그멘테이션", pose: "포즈", classify: "분류",
+    mDetect: "mAP50-95", mSegment: "마스크 mAP50-95", mPose: "OKS AP", mClassify: "top-1 정확도", top5: "top-5 정확도", boxScore: "상자 mAP50-95",
+    clsNote: "사진 한 장이 무엇인지 알려 줍니다. 이 데이터셋의 상자 속 물체를 잘라 학습했습니다(분류 데이터셋은 그대로).",
     fHead: "필요한 파일까지 zip 하나로", cUnzip: "내려받은 zip을 한 폴더에 압축 해제한 뒤, 그 안의 파일 경로",
     anyMask: "모든 모델은 task=\"segment\"로 범용 마스크를 생성할 수 있습니다(MobileSAM, 이 데이터셋으로 학습·채점하지 않음).",
   },
@@ -171,14 +173,14 @@ const catName = (c) => (lang === "ko" ? CAT_KO[c] || c : c);
 const S = { datasets: [], q: "", cat: "", task: "", sort: "name" };
 /* a hub model's task: detect (boxes), segment (the detector and a mask decoder)
    or pose (the detector and a keypoint network), each in a folder of its own */
-const TASKS = ["detect", "segment", "pose"];
+const TASKS = ["detect", "segment", "pose", "classify"];
 /* the model sizes, smallest first: ed-s is the hub's own at every input size */
 const RANK = (v) => ["ed-n", "ed-s", "ed-m", "ed-l", "ed-x"].indexOf(v.model || "ed-s");
 /* at a size that has both, ed-s is the CPU's model and ed-l the GPU's */
 const sizeLabel = (v, both = false) => `${v.imgsz} ${t("px")}` + (RANK(v) === 3 ? ` · ${t("forGPU")}`
   : RANK(v) === 1 ? (both ? ` · ${t("forCPU")}` : "") : ` · ${(v.model || "").slice(3).toUpperCase()}`);
 const HEAD = { segment: "mask_decoder.onnx", pose: "pose.onnx" };
-const METRIC = { detect: "mDetect", segment: "mSegment", pose: "mPose" };
+const METRIC = { detect: "mDetect", segment: "mSegment", pose: "mPose", classify: "mClassify" };
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const f3 = (v) => (typeof v === "number" ? v.toFixed(3) : "—");
@@ -237,6 +239,8 @@ document.addEventListener("click", (e) => {
 /* the downloaded file first (on-device, offline), the hub name as a comment */
 const fileFirst = (file, hub, zipped = false) => `# ${t(zipped ? "cUnzip" : "cFile")}\n${file}\n# ${t("cHub")}\n# ${hub}`;
 function pythonCode(hub, file, task = "detect", head = HEAD[task]) {
+  if (task === "classify") return `from easydetect import Classifier\n\n` + fileFirst(`model = Classifier("${file}")`, `model = Classifier("${hub}")`)
+    + `\n\nresult = model("photo.jpg")[0]\nprint(result.name, result.top1conf)`;
   const arg = task === "detect" ? "" : `, task="${task}"`;
   const beside = !!head;
   return `from easydetect import Detector\n\n` + fileFirst(`model = Detector("${file}"${arg})`, `model = Detector("${hub}")`, beside)
@@ -347,7 +351,7 @@ function sampleOf(d, v) {
     ? `${RAW}/${v.key.split("/").map(encodeURIComponent).join("/")}/sample.jpg` : null;
 }
 function thumbOf(d, task) {
-  const v = task && task !== "detect" ? d.of(task, 640) || d.of(task, 320) : null;
+  const v = task && task !== "detect" ? d.of(task, 640) || d.of(task, 320) || d.of(task, 224) : null;
   return sampleOf(d, v) || `${RAW}/${encodeURIComponent(d.id)}/thumb.jpg`;
 }
 function renderGrid() {
@@ -363,7 +367,7 @@ function renderGrid() {
         <span class="badge">${esc(catName(d.category))}</span>${d.rf ? `<span class="badge r">${d.rf}</span>` : ""}</div>
       <div class="body">
         <div><h3>${esc(d.name)}</h3><div class="names">${d.classes.length} ${esc(t("classes"))} · ${esc(d.classes.slice(0, 6).join(", "))}</div></div>
-        <div class="scores${large(d) ? " three" : ""}">${sc(d.of(shown(), 320), 320)}${large(d) ? sc(d.of(shown(), 640), 640, `640 ${t("px")} · ${t("forCPU")}`) + sc(large(d), 640, sizeLabel(large(d))) : sc(d.of(shown(), 640), 640)}</div>
+        <div class="scores${large(d) ? " three" : ""}">${shown() === "classify" ? sc(d.of("classify", 224), 224, `224 ${t("px")} · ${t("mClassify")}`) : sc(d.of(shown(), 320), 320) + (large(d) ? sc(d.of(shown(), 640), 640, `640 ${t("px")} · ${t("forCPU")}`) + sc(large(d), 640, sizeLabel(large(d))) : sc(d.of(shown(), 640), 640))}</div>
         <div class="meta"><span>${esc(shortLicence(d.meta.license))}</span><span>${d.tasks.map((k) => esc(t(k))).join(" · ")}</span></div>
       </div>
     </button>`).join("") : `<div class="empty">${esc(t("none"))}</div>`;
@@ -427,6 +431,7 @@ function drawDetail() {
   const src = /^https?:\/\//.test(m.source || "") ? m.source : "";
   const i8 = v.score_int8 != null;
   const task = v.task; const arg = task === "detect" ? "" : `, task="${task}"`;
+  const cls = task === "classify" && v.classes ? Object.values(v.classes) : d.classes;
   const headName = headOf(d, v);
   const besideNote = !!headName;
   const sizes = d.variants.filter((x) => x.task === task);
@@ -446,7 +451,7 @@ function drawDetail() {
         ${m.attribution ? `<div><div class="pb-label">${esc(t("credit"))}</div>${esc(m.attribution)}</div>` : ""}
         ${m.citation ? `<div><div class="pb-label">${esc(t("cite"))}</div>${esc(m.citation)}</div>` : ""}
         ${m.note ? `<div><div class="pb-label">${esc(t("note"))}</div>${esc(m.note)}</div>` : ""}
-        <div><div class="pb-label">${esc(t("classesAll"))} · ${d.classes.length}</div><div class="tags">${d.classes.map((c) => `<span class="tag">${esc(c)}</span>`).join("")}</div></div>
+        <div><div class="pb-label">${esc(t("classesAll"))} · ${cls.length}</div><div class="tags">${cls.map((c) => `<span class="tag">${esc(c)}</span>`).join("")}</div></div>
         <div><a href="${HF}/${REPO}/tree/main/${esc(v.key)}" target="_blank" rel="noopener">${esc(t("onHF"))} ↗</a></div>
       </div>
     </aside>
@@ -454,10 +459,11 @@ function drawDetail() {
       <div class="kpis">
         <div class="kpi"><div class="l">${esc(t(METRIC[task]))}</div><div class="v">${f3(v.score)}</div></div>
         ${i8 ? `<div class="kpi"><div class="l">${esc(t("int8"))}</div><div class="v">${f3(v.score_int8)}</div></div>` : ""}
+        ${typeof v.top5 === "number" ? `<div class="kpi"><div class="l">${esc(t("top5"))}</div><div class="v">${f3(v.top5)}</div></div>` : ""}
         ${task !== "detect" && typeof v.map50_95 === "number" ? `<div class="kpi"><div class="l">${esc(t("boxScore"))}</div><div class="v">${f3(v.map50_95)}</div></div>` : ""}
         ${v.at_conf ? ["precision", "recall", "f1"].map((k) => `<div class="kpi"><div class="l">${esc(t(k))}</div><div class="v">${f3(v.at_conf[k])}</div></div>`).join("") : ""}
         ${typeof v.conf === "number" ? `<div class="kpi"><div class="l">${esc(t("conf"))}</div><div class="v">${v.conf}</div></div>` : ""}
-        ${v.at_conf ? "" : `<div class="kpi"><div class="l">${esc(t("classesAll"))}</div><div class="v">${d.classes.length}</div></div>`}
+        ${v.at_conf ? "" : `<div class="kpi"><div class="l">${esc(t("classesAll"))}</div><div class="v">${cls.length}</div></div>`}
       </div>
       ${v.at_conf || v.pictures ? `<p class="hint kpi-note">${[
         v.at_conf ? t("atConf").replace("{c}", v.conf) : "",
@@ -477,10 +483,19 @@ function drawDetail() {
       </div>
       <div><div class="pb-label">${esc(t("download"))}</div><div class="files" id="files"></div></div>
       <div><div class="pb-label">${esc(t("useIt"))}</div><div class="term" id="dterm"></div>
-        ${!d.tasks.includes("segment") ? `<p class="hint">${esc(t("anyMask"))}</p>` : ""}</div>
+        ${task === "classify" ? `<p class="hint">${esc(t("clsNote"))}</p>` : !d.tasks.includes("segment") ? `<p class="hint">${esc(t("anyMask"))}</p>` : ""}</div>
     </div></div></div>`;
   drawFiles();
   const n = stemOf(d, v);
+  if (task === "classify") return term("dterm", [
+    [t("python"), `# pip install -U easydetect\n` + pythonCode(hub, `${n}.onnx`, task)],
+    [t("cli"), fileFirst(`easydetect predict task=classify model=${n}.onnx source=photo.jpg`, `easydetect predict task=classify model=${hub} source=photo.jpg`)],
+    [t("pi"), fileFirst(`Classifier("${n}-int8.onnx", backend="onnxruntime")`, `Classifier("${hub}-int8", backend="onnxruntime")`)],
+    [t("npu"), fileFirst(`Classifier("${n}.xml", device="NPU")`, `Classifier("${hub}.xml", device="NPU")`, true)],
+    [t("tune"), `pip install -U "easydetect[train]"\n\n` + fileFirst(`model = Classifier("${n}.pt")`, `model = Classifier("${hub}.pt")`)
+      + `\nmodel.train(data="photos/", epochs=30)  # photos/<class>/*.jpg`],
+    [t("folder"), `hf download ${REPO} --include "${v.key}/*" --local-dir hub`],
+  ]);
   term("dterm", [
     [t("python"), `# pip install -U easydetect\n` + pythonCode(hub, `${n}.onnx`, task, headName)],
     [t("cli"), fileFirst(`easydetect predict model=${n}.onnx${arg ? ` task=${task}` : ""} source=photo.jpg`, `easydetect predict model=${hub} source=photo.jpg`, besideNote)
@@ -528,7 +543,13 @@ async function miniShow(model, src, flip) {
   const r = await engine.analyse(model, src, { flip });
   const c = miniEl("miniOut"); if (!c || !mini || mini.model !== model) return null;
   engine.render(c, src, r.dets, model); c.hidden = false;
-  return r.dets.length;
+  return said(r.dets, model);
+}
+/* what the status line says of a result: a classifier its first answer, a detector its count */
+function said(dets, model) {
+  if (model.task !== "classify") return t("miniFound").replace("{n}", dets.length);
+  const [cls, p] = (dets.top || [])[0] || [0, 0];
+  return `${model.names[cls] ?? cls} ${p.toFixed(2)}`;
 }
 /* why a camera did not open, in words */
 function camWhy(e) {
@@ -569,7 +590,7 @@ async function miniCam() {
   let model = me.model || null; ready.then((m) => { model = m; });
   const c = miniEl("miniOut"); c.hidden = false;
   me.live.loop = engine.live({ video, canvas: c, max: 960, getModel: () => model,
-    onResult: ({ dets, fps }) => { if (mini === me && me.live) miniSay(`${t("miniFound").replace("{n}", dets.length)}${fps ? " · " + fps.toFixed(1) + " fps" : ""}`); },
+    onResult: ({ dets, fps }) => { if (mini === me && me.live) miniSay(`${said(dets, me.model)}${fps ? " · " + fps.toFixed(1) + " fps" : ""}`); },
     onError: (e) => { console.error(e); if (mini === me) { miniStop(); miniSay(t("miniErr") + (e.message || e)); } } });
 }
 async function miniPicture(file) {
@@ -581,7 +602,7 @@ async function miniPicture(file) {
   const t0 = performance.now();
   try {
     const n = await miniShow(model, src, true);
-    if (n !== null) miniSay(`${t("miniFound").replace("{n}", n)} · ${Math.round(performance.now() - t0)} ms`);
+    if (n !== null) miniSay(`${n} · ${Math.round(performance.now() - t0)} ms`);
   } catch (e) { console.error(e); miniSay(t("miniErr") + (e.message || e)); }
 }
 /* the webcam stops on any redraw; ``all`` also lets the model go */

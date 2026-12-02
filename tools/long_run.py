@@ -300,6 +300,13 @@ HUB_TASKS = [
 
 
 
+#: the hub's classifiers (tools/hub_cls.py): a dataset's boxes cut out, or a
+#: classification set, published as <key>/ed-s-224-cls; each needs only its
+#: data (laid out again if it is not there), not a step of the same run
+from hub_cls import FIRST as HUB_CLS  # noqa: E402
+
+HUB_CLASSIFY = [(f"hub-cls-{_k}", ["hub-cls", _k], []) for _k in HUB_CLS]
+
 #: ed-l at 640 for GPUs, beside each dataset's ed-s: the datasets with the most
 #: pictures (where a larger model gains most), smallest first so they come up
 #: early; COCO's is the package's own ed-l. Named hubl-*, apart from hub-*.
@@ -326,7 +333,7 @@ def _after_needs(steps: list, extra: list) -> list:
 
 #: run only when named (--only): set aside for later, not part of a plain run
 ON_DEMAND = (RF100 + DEIM + OPENIMAGES + PIBO_KD + LAB_FORM + _after_needs(HUB, HUB_TASKS)
-             + HUB_LARGE)
+             + HUB_LARGE + HUB_CLASSIFY)
 
 
 def known_steps() -> list[tuple[str, list[str], list[str]]]:
@@ -914,6 +921,35 @@ def step_hub_seg_train(root: Path, args, key: str) -> None:
           "--root", args.hub_root, "--coco", args.coco])
 
 
+def step_hub_cls(root: Path, args, key: str) -> None:
+    """A classifier of ``key``'s objects (its boxes cut out; MNIST as it is),
+    ed-s at 224 px, published as <key>/ed-s-224-cls."""
+    from hub_cls import NO_FLIP, crops, mnist
+
+    from easydetect import Classifier
+    from easydetect.classify import scan_folder
+
+    hub_root = Path(args.hub_root).expanduser()
+    if key == "mnist":
+        data = mnist(hub_root / "mnist")
+    else:
+        detect = (Path(args.coco).expanduser() / "data.yaml" if key == "coco"
+                  else _hub_data(args, key)[0])
+        data = crops(detect, hub_root / f"{key}-cls", workers=args.workers)
+    run = root / "hub" / f"{key}-cls"
+    if not (run / "finished").exists():
+        pictures = len(scan_folder(data)[1]["train"])
+        epochs = 10 if pictures > 20000 else 40
+        Classifier("ed-s").train(data, epochs=epochs, imgsz=224, batch=128, patience=8,
+                                 project=run.parent, name=run.name, workers=args.workers,
+                                 fliplr=0.0 if key in NO_FLIP else 0.5,
+                                 resume=(run / "last.pt").exists())
+        (run / "finished").touch()
+    _run([PY, "-u", str(HERE / "hub_publish.py"), "--weights", str(run / "best.pt"),
+          "--data", str(data), "--dataset", key, "--size", "224", "--task", "classify",
+          "--stage", str(root / "hub-stage")])
+
+
 def step_hub_task(root: Path, args, task: str, key: str, size: str) -> None:
     """The hub's detector of ``key`` at ``size`` with its mask decoder or
     keypoint network beside it, published as <key>/ed-s-<size>-seg / -pose."""
@@ -1257,6 +1293,8 @@ def main():
             step_hub_task(root, args, "pose", *rest)
         elif kind == "hub-pose-train":
             step_hub_pose_train(root, args, *rest)
+        elif kind == "hub-cls":
+            step_hub_cls(root, args, *rest)
         elif kind == "hub-qat":
             step_hub_qat(root, args, *rest)
         elif kind == "speed":

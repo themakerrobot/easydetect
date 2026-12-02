@@ -131,7 +131,8 @@ function planar(data, n, scale, out = new Float32Array(3 * n), at = 0) {
 
 export class Model {
   /** ``det`` the detector's bytes; ``head`` a keypoint network or mask
-      decoder (optional); ``task`` detect | segment | pose; ``prefer`` webgpu | wasm. */
+      decoder (optional); ``task`` detect | segment | pose | classify (``det`` is
+      then the classifier); ``prefer`` webgpu | wasm. */
   static async create({ det, head = null, task = "detect", encoder = null, names = null, prefer = "wasm", int8 = false }) {
     const m = new Model();
     const meta = onnxMetadata(det);
@@ -187,6 +188,17 @@ export class Model {
     const boxes = out[names.includes("boxes") ? "boxes" : names[0]];
     const scores = out[names.includes("scores") ? "scores" : names[1]];
     return { boxes: boxes.data, scores: scores.data, q: boxes.dims[1], k: scores.dims[2] };
+  }
+
+  /** A classifier's probabilities for a picture (a canvas), one a class. */
+  async classify(src) {
+    const S = this.size; const c = canvas(S, S); const g = c.getContext("2d", { willReadFrequently: true });
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "medium";
+    g.drawImage(src, 0, 0, S, S);
+    const px = g.getImageData(0, 0, S, S).data;
+    const x = new ort.Tensor("float32", planar(px, S * S, 1 / 255), [1, 3, S, S]);
+    const out = await this.det.run({ [this.inName]: x });
+    return Array.from(out[this.det.outputNames[0]].data);
   }
 
   /** Raw output → ``[{box: [x1, y1, x2, y2], score, cls}]`` in picture pixels:
@@ -437,6 +449,7 @@ export function render(c, src, dets, model) {
   if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
   const g = c.getContext("2d", { willReadFrequently: model.task === "segment" });
   g.drawImage(src, 0, 0);
+  if (model.task === "classify") { drawTop(g, w, h, dets.top || [], model); return; }
   if (model.task === "segment") {
     const img = g.getImageData(0, 0, w, h);
     paintMasks(img, dets, colour);
@@ -484,6 +497,24 @@ export function render(c, src, dets, model) {
 
 
 
+/** A classifier's likeliest classes, top left: a bar for each. */
+function drawTop(g, w, h, top, model) {
+  const fs = Math.max(Math.round((w + h) / 2 * 0.03), 14), pad = fs * 0.5;
+  g.font = `600 ${fs}px 'Pretendard Variable', Pretendard, sans-serif`; g.textBaseline = "top";
+  const rows = top.map(([cls, p]) => [`${model.names[cls] ?? cls} ${p.toFixed(2)}`, p, cls]);
+  const bw = Math.min(w - 2 * pad, Math.max(...rows.map(([s]) => g.measureText(s).width), fs * 6) + 2 * pad);
+  rows.forEach(([label, p, cls], i) => {
+    const y = pad + i * fs * 1.5; const [r, gg, b] = colour(cls);
+    g.fillStyle = "rgba(0,0,0,.55)"; g.fillRect(pad, y, bw, fs * 1.3);
+    g.fillStyle = `rgba(${r},${gg},${b},.85)`; g.fillRect(pad, y, bw * p, fs * 1.3);
+    g.fillStyle = "#fff"; g.fillText(label, pad * 2, y + fs * 0.15);
+  });
+}
+/** The ``k`` likeliest classes of ``probs``: ``[[cls, p]]``. */
+export function topk(probs, k = 3) {
+  return probs.map((p, i) => [i, p]).sort((a, b) => b[1] - a[1]).slice(0, k);
+}
+
 /* ---------------------------------------------------------------- the whole pass */
 
 /** A picture (or video frame) as a canvas no bigger than ``max`` px a side;
@@ -508,12 +539,13 @@ export async function analyse(model, src, opts = {}) {
   }
 }
 async function analyseOnce(model, src, { conf = model.conf, hidden = null, flip = true } = {}) {
-  const raw = await model.detect(src);
+  const raw = model.task === "classify" ? { probs: await model.classify(src) } : await model.detect(src);
   const emb = model.task === "segment" && model.encoder ? await model.embed(src, src.width, src.height) : null;
   return { src, raw, emb, model, ...(await heads({ src, raw, emb, model }, { conf, hidden, flip })) };
 }
 /** The postprocessing and heads of ``analyse`` again, for a new threshold. */
 export async function heads({ src, raw, emb, model }, { conf = model.conf, hidden = null, flip = true } = {}) {
+  if (model.task === "classify") { const all = []; all.top = topk(raw.probs); return { all, dets: all }; }
   const all = model.boxes(raw, src.width, src.height, conf);
   const dets = hidden ? all.filter((d) => !hidden.has(d.cls)) : all;
   if (model.task === "pose" && model.pose) await model.keypoints(src, dets, { flip });

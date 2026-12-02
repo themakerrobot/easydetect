@@ -81,7 +81,8 @@ BUILT_FROM_TASK = {"segment": ["MobileSAM (Apache-2.0)"]}
 #: a hub model's task: its folder's suffix, the file beside the detector, its score
 TASKS = {"detect": ("", None, "mAP50-95"),
          "segment": ("-seg", "mask_decoder.onnx", "mask mAP50-95"),
-         "pose": ("-pose", "pose.onnx", "OKS AP")}
+         "pose": ("-pose", "pose.onnx", "OKS AP"),
+         "classify": ("-cls", None, "top-1")}
 
 
 def fit(image, center: tuple[float, float] | None = None):
@@ -280,6 +281,76 @@ def build(weights: Path, data: str, folder: Path, size: int, limit: int | None,
     }
 
 
+def build_cls(weights: Path, data: str, folder: Path) -> dict:
+    """A classifier's files in ``folder``: its checkpoint, ONNX, 8-bit ONNX
+    (calibrated on ``data``) and OpenVINO IR, scored top-1 on ``data``'s val
+    folders, and a sample of four val pictures with what it says of each."""
+    import cv2
+    import numpy as np
+    import torch
+
+    from easydetect import Classifier
+    from easydetect.classify import scan_folder
+
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+    name = f"{folder.parent.name}-{folder.name}"
+    ckpt = torch.load(weights, map_location="cpu", weights_only=True)
+    keep = ("kind", "size", "imgsz", "names", "model", "epoch", "top1", "top5")
+    torch.save({k: ckpt[k] for k in keep if k in ckpt}, folder / f"{name}.pt")
+    model = Classifier(folder / f"{name}.pt", device="cpu", verbose=False)
+    work = folder.parent / f".{name}-work"
+    shutil.rmtree(work, ignore_errors=True)
+    model.export(out_dir=work)
+    model.export(int8=True, data=data, out_dir=work)
+    model.export(format="openvino", out_dir=work)
+    files = [f"{name}.pt"]
+    for part in (f"{name}.onnx", f"{name}-int8.onnx", f"{name}.xml", f"{name}.bin",
+                 f"{name}.names.json"):
+        shutil.move(str(work / part), folder / part)
+        files.append(part)
+    shutil.rmtree(work, ignore_errors=True)
+    onnx = Classifier(folder / f"{name}.onnx", backend="onnxruntime", device=GPU, verbose=False)
+    int8 = Classifier(folder / f"{name}-int8.onnx", backend="onnxruntime", device="CPU",
+                      verbose=False)
+    scores, scores8 = onnx.val(data), int8.val(data)
+    names, splits = scan_folder(data)
+    # the sample: four val pictures of different classes, each with its answer
+    rng, seen, tiles = __import__("random").Random(0), set(), []
+    for path, c in rng.sample(splits["val"], len(splits["val"])):
+        if c in seen:
+            continue
+        r = onnx(path)[0]
+        if r.name != names[c]:
+            continue
+        seen.add(c)
+        tile = cv2.resize(r.orig_img, (THUMB[0] // 2, THUMB[1] // 2),
+                          interpolation=cv2.INTER_AREA)
+        text = f"{r.name} {r.top1conf:.2f}"
+        cv2.putText(tile, text, (6, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 0), 4,
+                    cv2.LINE_AA)
+        cv2.putText(tile, text, (6, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1,
+                    cv2.LINE_AA)
+        tiles.append(tile)
+        if len(tiles) == 4:
+            break
+    while len(tiles) < 4:
+        tiles.append(np.zeros_like(tiles[0]) if tiles else
+                     np.zeros((THUMB[1] // 2, THUMB[0] // 2, 3), np.uint8))
+    sample = np.vstack([np.hstack(tiles[:2]), np.hstack(tiles[2:])])
+    cv2.imwrite(str(folder / "sample.jpg"), sample, [cv2.IMWRITE_JPEG_QUALITY, 85])
+    files.append("sample.jpg")
+    return {
+        "model": f"ed-{ckpt.get('size', 's')}", "imgsz": int(ckpt.get("imgsz", 224)),
+        "files": files, "classes": {i: n for i, n in enumerate(names)},
+        "task": "classify", "metric": TASKS["classify"][2],
+        "base": "ed-s", "base_license": "Apache-2.0", "built_from": BUILT_FROM,
+        "score": round(scores["top1"], 4), "score_int8": round(scores8["top1"], 4),
+        "top5": round(scores["top5"], 4), "epochs": ckpt.get("epoch"),
+        "pictures": {"train": len(splits["train"]), "val": len(splits["val"])},
+    }
+
+
 def at_conf(table: dict, conf: float) -> dict:
     """Precision, recall and F1 at the threshold a model ships with, from
     ``pibo_conf.pick``'s table (IoU 0.5, a box each picture's own)."""
@@ -350,20 +421,22 @@ def front_readme(index: dict, repo: str = REPO) -> str:
               *(row for c in order for row in sections[c]), ""]
     others = []
     for dataset, models in _by_dataset(index).items():
-        for task in ("segment", "pose"):
+        for task in ("segment", "pose", "classify"):
             cells = []
-            for size in (320, 640):
+            for size in ((224,) if task == "classify" else (320, 640)):
                 m = next((m for m in models.values()
                           if m["imgsz"] == size and m.get("task") == task
                           and m.get("model", "ed-s") == "ed-s"), None)
                 cells.append("—" if m is None else f"{m['score']:.3f}" + (
                     f" ({m['score_int8']:.3f})" if m.get("score_int8") else ""))
-            if cells != ["—", "—"]:
+            if any(c != "—" for c in cells):
                 first = next(iter(models.values()))
+                if task == "classify":                   # one size: 224 px
+                    cells = ["—", f"{cells[0]} at 224&nbsp;px"]
                 others.append(f"| [{short_title(first['title'])}]({dataset}/) | {task} | "
                               f"{TASKS[task][2]} | {cells[0]} | {cells[1]} |")
     if others:
-        others = ["## Segmentation and keypoints", "",
+        others = ["## Segmentation, keypoints and classification", "",
                   "The same detectors with a second network beside them, trained on the",
                   "dataset's masks or keypoints, each in a folder of its own",
                   "(`ed-s-<size>-seg`, `ed-s-<size>-pose`). Download the folder and use the",
@@ -373,6 +446,13 @@ def front_readme(index: dict, repo: str = REPO) -> str:
                   'Detector("coco-ed-s-640-pose.onnx", task="pose")    # .pose.onnx beside',
                   "# online, a hub name works too (easydetect 0.7.17 or later fetches both)",
                   '# Detector("hub:coco/ed-s-640-seg")',
+                  "```", "",
+                  "Classifiers (`ed-s-224-cls`, easydetect 0.8.0 or later) say what one",
+                  "picture shows: trained on the dataset's objects cut out of their boxes",
+                  "(or on a classification set), one file each:", "",
+                  "```python",
+                  'Classifier("mnist-ed-s-224-cls.onnx")("digit.png")[0].name',
+                  '# Classifier("hub:mnist/ed-s-224-cls")',
                   "```", "",
                   "| dataset | task | score | 320&nbsp;px (8&#8209;bit) | 640&nbsp;px |",
                   "| --- | --- | --- | --- | --- |", *others, ""]
@@ -481,7 +561,7 @@ def dataset_readme(dataset: str, index: dict) -> str:
     names = ", ".join(first["classes"].values())
 
     def row(k, m):
-        score = m.get("score", m["map50_95"])
+        score = m["score"] if m.get("score") is not None else m["map50_95"]
         int8 = m.get("score_int8", m.get("map50_95_int8"))
         task = m.get("task", "detect")
         return (f"| `{k.split('/', 1)[1]}` | {task} | {m['imgsz']} | "
@@ -578,7 +658,7 @@ def fill_stats(repo: str, stage: Path, roots: dict, limit: int | None, dry_run: 
                                                force_download=True)).read_text())
 
     todo = sorted({(k.split("/")[0], m["imgsz"]) for k, m in load_index().items()
-                   if "at_conf" not in m})[shard[0]::shard[1]]
+                   if "at_conf" not in m and m.get("task") != "classify"})[shard[0]::shard[1]]
     print(f"{len(todo)} detectors to score", flush=True)
     done: dict = {}
 
@@ -679,7 +759,8 @@ def refresh_samples(repo: str, stage: Path, dataset: str, data: str, dry_run: bo
     index = json.loads(Path(hf_hub_download(repo, "index.json", force_download=True)).read_text())
     ops = []
     for key, m in sorted(index.items()):
-        if not key.startswith(dataset + "/") or m.get("task", "detect") == "detect":
+        if not key.startswith(dataset + "/") or m.get("task", "detect") in ("detect",
+                                                                               "classify"):
             continue
         onnx = downloads.download_hub(f"hub:{key}")       # its network comes beside it
         out = stage / key / "sample.jpg"
@@ -789,7 +870,7 @@ def main() -> int:
                           args.dry_run, shard=(k, n))
     if not (args.weights and args.data and args.dataset):
         parser.error("--weights, --data and --dataset are needed")
-    if args.task != "detect" and not args.head:
+    if args.task not in ("detect", "classify") and not args.head:
         parser.error(f"--task {args.task} needs --head")
     if args.task == "segment" and not args.truth:
         parser.error("--task segment needs --truth (hub_tasks.py seg-data writes it)")
@@ -806,18 +887,22 @@ def main() -> int:
     weights = Path(args.weights).expanduser()
     ckpt = torch.load(weights, map_location="cpu", weights_only=False)
     size = args.size or int(ckpt.get("imgsz") or 640)
-    variant = ckpt.get("variant", "s")
+    variant = ckpt.get("variant") or ckpt.get("size", "s")
     key = f"{args.dataset}/ed-{variant}-{size}{TASKS[args.task][0]}"
     stage = Path(args.stage).expanduser()
     folder = stage / key
     score_data = str(Path(args.score_data).expanduser()) if args.score_data else None
     int8_from = Path(args.int8).expanduser() if args.int8 else None
-    info = build(weights, str(Path(args.data).expanduser()), folder, size, args.limit, score_data,
-                 int8_from, task=args.task,
-                 head=Path(args.head).expanduser() if args.head else None,
-                 truth=str(Path(args.truth).expanduser()) if args.truth else None,
-                 coco=Path(args.coco).expanduser(),
-                 pose_data=str(Path(args.pose_data).expanduser()) if args.pose_data else None)
+    if args.task == "classify":          # --data: the folder of class folders
+        info = build_cls(weights, str(Path(args.data).expanduser()), folder)
+    else:
+        info = build(weights, str(Path(args.data).expanduser()), folder, size, args.limit,
+                     score_data, int8_from, task=args.task,
+                     head=Path(args.head).expanduser() if args.head else None,
+                     truth=str(Path(args.truth).expanduser()) if args.truth else None,
+                     coco=Path(args.coco).expanduser(),
+                     pose_data=str(Path(args.pose_data).expanduser()) if args.pose_data
+                     else None)
     info.update(facts, category=category(args.dataset))
     (folder / "model.json").write_text(json.dumps(info, ensure_ascii=False, indent=2))
     print(json.dumps({k: v for k, v in info.items() if k != "classes"}, ensure_ascii=False))

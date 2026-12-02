@@ -297,7 +297,9 @@ function renderAll() { renderFacts(); renderTasks(); renderChips(); renderGrid()
 const shown = () => S.task || "detect";
 function best(d) { return Math.max(0, ...d.variants.filter((v) => v.task === shown() && RANK(v) === 1).map((v) => v.score || 0)); }
 /* the larger model's card, where one was trained (ed-l at 640 px) */
-const large = (d) => d.variants.find((v) => v.task === shown() && v.imgsz === 640 && RANK(v) === 3);
+const large = (d, task = shown()) => d.variants.find((v) => v.task === task && v.imgsz === 640 && RANK(v) === 3);
+/* the task a card shows: the one picked, else the dataset's detector, else what it has (MNIST: a classifier) */
+const cardTask = (d) => S.task || (d.tasks.includes("detect") ? "detect" : d.tasks[0]);
 function renderTasks() {
   const count = (k) => S.datasets.filter((d) => d.tasks.includes(k)).length;
   const have = TASKS.filter((k) => count(k));
@@ -367,7 +369,7 @@ function renderGrid() {
         <span class="badge">${esc(catName(d.category))}</span>${d.rf ? `<span class="badge r">${d.rf}</span>` : ""}</div>
       <div class="body">
         <div><h3>${esc(d.name)}</h3><div class="names">${d.classes.length} ${esc(t("classes"))} · ${esc(d.classes.slice(0, 6).join(", "))}</div></div>
-        <div class="scores${large(d) ? " three" : ""}">${shown() === "classify" ? sc(d.of("classify", 224), 224, `224 ${t("px")} · ${t("mClassify")}`) : sc(d.of(shown(), 320), 320) + (large(d) ? sc(d.of(shown(), 640), 640, `640 ${t("px")} · ${t("forCPU")}`) + sc(large(d), 640, sizeLabel(large(d))) : sc(d.of(shown(), 640), 640))}</div>
+        ${((k) => `<div class="scores${large(d, k) ? " three" : ""}">${k === "classify" ? sc(d.of("classify", 224), 224, `224 ${t("px")} · ${t("mClassify")}`) : sc(d.of(k, 320), 320) + (large(d, k) ? sc(d.of(k, 640), 640, `640 ${t("px")} · ${t("forCPU")}`) + sc(large(d, k), 640, sizeLabel(large(d, k))) : sc(d.of(k, 640), 640))}</div>`)(cardTask(d))}
         <div class="meta"><span>${esc(shortLicence(d.meta.license))}</span><span>${d.tasks.map((k) => esc(t(k))).join(" · ")}</span></div>
       </div>
     </button>`).join("") : `<div class="empty">${esc(t("none"))}</div>`;

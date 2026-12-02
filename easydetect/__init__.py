@@ -24,8 +24,9 @@ needs numpy/opencv/openvino/pyyaml; training adds
 
 from __future__ import annotations
 
-__version__ = "0.7.18"
+__version__ = "0.8.0"
 
+from .classify import Classifier, ClsResult
 from .errors import DownloadError, EasyDetectError, ModelNotFoundError, TorchRequiredError
 from .metrics import BoxMetrics, DetMetrics
 from .model import Detector
@@ -33,6 +34,8 @@ from .results import Boxes, Results
 
 __all__ = [
     "Detector",
+    "Classifier",
+    "ClsResult",
     "Results",
     "Boxes",
     "DetMetrics",

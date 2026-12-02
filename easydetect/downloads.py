@@ -58,8 +58,10 @@ def is_hub_name(name: str | Path) -> bool:
 
 
 #: a hub folder named ...-seg / ...-pose: the dataset's detector with the network
-#: of that task beside it, trained on the dataset's masks or keypoints
-HUB_TASKS = {"-seg": ("segment", "mask_decoder.onnx"), "-pose": ("pose", "pose.onnx")}
+#: of that task beside it, trained on the dataset's masks or keypoints; ...-cls:
+#: a classifier of its objects (easydetect.Classifier), one file
+HUB_TASKS = {"-seg": ("segment", "mask_decoder.onnx"), "-pose": ("pose", "pose.onnx"),
+             "-cls": ("classify", None)}
 
 
 def hub_task(folder: str) -> tuple[str, str | None]:

@@ -33,7 +33,7 @@ Modes:
 Common keys:
   model=ed-n|s|m|l|x|best.pt|model.xml|hub:taco/ed-s-640   source=bus.jpg|dir|video.mp4|0|url
   data=data.yaml  epochs=100  imgsz=640  batch=8  conf=0.5  iou=0.7|none  device=0|cpu|AUTO
-  contain=0.8  task=segment|pose  project=runs  name=predict  save=true  show=false
+  contain=0.8  task=segment|pose|classify  project=runs  name=predict  save=true  show=false
   pose_model=s|m|l|my.onnx  pose_flip=false
   format=openvino  half=true  int8=true  layers=1  queries=100
 
@@ -46,6 +46,12 @@ Examples:
   easydetect benchmark model=pi-kit/ runs=50 threads=4
   easydetect hub     search=plant
   easydetect predict model=hub:taco/ed-s-640 source=0
+
+Classification (task=classify; data= is a folder of class folders):
+  easydetect train   task=classify model=ed-s data=photos/ epochs=30
+  easydetect predict task=classify model=runs/classify/train/best.onnx source=cat.jpg
+  easydetect val     task=classify model=best.pt data=photos/
+  easydetect export  task=classify model=best.pt int8=true data=photos/
 """
 
 
@@ -174,6 +180,9 @@ def main(argv: list[str] | None = None) -> int:
               pose_flip=bool(overrides.get("pose_flip", True)))
         return 0
 
+    if overrides.get("task") == "classify" or str(overrides.get("model", "")).endswith("-cls"):
+        return _classify(mode, overrides)
+
     from .model import Detector
 
     model_name = _take(overrides, "model", "ed-s")
@@ -221,6 +230,40 @@ def main(argv: list[str] | None = None) -> int:
     path = model.export(**overrides)
     print(path)
     return 0
+
+
+def _classify(mode: str, overrides: dict[str, Any]) -> int:
+    """The modes for a classifier (``task=classify``)."""
+    from .classify import Classifier
+
+    overrides.pop("task", None)
+    model = Classifier(_take(overrides, "model", "ed-s"), device=str(_take(overrides, "device")
+                                                                    or "AUTO"),
+                       verbose=bool(_take(overrides, "verbose", True)))
+    if mode == "predict":
+        source = _take(overrides, "source")
+        if source is None:
+            print("predict needs source=… (picture, folder or glob)", file=sys.stderr)
+            return 2
+        for r in model.predict(source):
+            print(f"{r.path or '-'}  " + "  ".join(f"{s['name']} {s['confidence']:.3f}"
+                                                   for s in r.summary(3)))
+        return 0
+    if mode in ("train", "val"):
+        data = _take(overrides, "data")
+        if data is None:
+            print(f"{mode} needs data=path/to/photos (one folder a class)", file=sys.stderr)
+            return 2
+        if mode == "train":
+            print(model.train(data=data, **overrides))
+        else:
+            model.val(data=data, **overrides)
+        return 0
+    if mode == "export":
+        print(model.export(**overrides))
+        return 0
+    print(f"task=classify has predict, train, val and export, not {mode}", file=sys.stderr)
+    return 2
 
 
 if __name__ == "__main__":  # pragma: no cover

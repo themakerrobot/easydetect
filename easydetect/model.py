@@ -31,7 +31,7 @@ import numpy as np
 from easydetect.utils.imageio import cv2_path, imwrite  # any path, Hangul included
 
 from . import downloads
-from .errors import ModelNotFoundError, TorchRequiredError
+from .errors import EasyDetectError, ModelNotFoundError, TorchRequiredError
 from .metrics import DetMetrics
 from .results import Results
 from .utils.checkpoint import load_checkpoint
@@ -137,6 +137,9 @@ class Detector:
         hub_variant = None
         if downloads.is_hub_name(self.model_name):        # hub:taco/ed-s-640
             folder = downloads.hub_parts(self.model_name)[1]
+            if downloads.hub_task(folder)[0] == "classify":
+                raise EasyDetectError(f"{self.model_name} is a classifier: "
+                                      f"Classifier({self.model_name!r})")
             hub_variant = folder.split("-")[1] if folder.startswith("ed-") else None
             self.model_name = str(downloads.download_hub(self.model_name))
             if self.task == "detect":                     # hub:coco/ed-s-640-seg masks

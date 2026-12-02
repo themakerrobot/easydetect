@@ -63,6 +63,22 @@ A YOLO-format zip (Roboflow's included) trains as it comes.
 `task="segment"` adds masks (MobileSAM on each box, no mask labels needed);
 `task="pose"` adds keypoints.
 
+## Classify
+
+```python
+from easydetect import Classifier
+
+model = Classifier("ed-s")                  # starts from the detector's backbone
+model.train(data="photos/", epochs=30)      # photos/<class>/*.jpg
+r = model("cat.jpg")[0]
+r.name, r.top1conf                          # "cat", 0.97
+model.export(int8=True, data="photos/")     # best-int8.onnx for a Pi or a robot
+```
+
+One folder a class (or `train/` and `val/` holding them). `fliplr=0` for
+pictures a mirror changes (letters, digits, arrows).
+[Classification](https://github.com/themakerrobot/easydetect/blob/main/docs/classify.md)
+
 ## Models
 
 | name | backbone | params | COCO mAP50-95 |
@@ -185,18 +201,20 @@ easydetect hub     search=plant
 [Using the model](https://github.com/themakerrobot/easydetect/blob/main/docs/usage.md) ·
 [Training](https://github.com/themakerrobot/easydetect/blob/main/docs/training.md) ·
 [Keypoints](https://github.com/themakerrobot/easydetect/blob/main/docs/pose.md) ·
+[Classification](https://github.com/themakerrobot/easydetect/blob/main/docs/classify.md) ·
 [Weights and offline use](https://github.com/themakerrobot/easydetect/blob/main/docs/weights.md) ·
 [Performance](https://github.com/themakerrobot/easydetect/blob/main/docs/performance.md) ·
 [Deploying](https://github.com/themakerrobot/easydetect/blob/main/docs/deploy.md) ·
 [Design](https://github.com/themakerrobot/easydetect/blob/main/docs/design.md) ·
 [Development](https://github.com/themakerrobot/easydetect/blob/main/docs/contributing.md)
 
-Not here: classification, oriented boxes, multi-GPU training.
+Not here: oriented boxes, multi-GPU training.
 
 ## 한국어
 
 - 설치: `pip install easydetect`(추론) · `pip install "easydetect[train]"`(학습)
 - 사용: `Detector("ed-s")("photo.jpg")`, 학습은 `model.train(data="data.yaml")`
+- 분류: `Classifier("ed-s").train(data="photos/")`, 클래스마다 폴더 하나
 - 라이선스: 코드·COCO 가중치 Apache-2.0(상용 가능). hub 모델은 데이터셋 조건을 따름
 - **파이보 기본 모델: ed-s 320 QAT 8비트, 파이보 4B 318 ms, COCO 0.376** (YOLO11s 300 ms, 0.365)
 - 내 사진으로 만들기: [easydetect lab](https://github.com/themakerrobot/easydetect-lab)

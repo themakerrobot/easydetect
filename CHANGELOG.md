@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.0
+
+- Classification: `Classifier("ed-s").train(data="photos/")` trains on folders
+  of pictures (one a class, or `train/` and `val/`; without val a tenth of
+  each class is held out). It starts from the detector's backbone (ed-s, ed-m
+  or ed-l), scores top-1 and top-5, and leaves `best.pt` and `best.onnx`;
+  `export(int8=True, data=...)` adds an 8-bit ONNX, `format="openvino"` an IR.
+  An `.onnx` or `.xml` classifier runs without PyTorch. On the command line:
+  `task=classify`. easydetect hub's classifiers are `hub:<dataset>/ed-s-224-cls`.
+
 ## 0.7.18
 
 - task="segment" runs offline once easydetect is installed: MobileSAM's

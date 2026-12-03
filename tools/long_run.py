@@ -782,7 +782,9 @@ HUB_HEAVY = ("doclaynet", "caltech-camera-traps", "lvis", "openimages", "izembek
              "channel-islands", "island-conservation", "publaynet")
 
 #: classifiers that train alone: the most pictures
-HUB_CLS_HEAVY = ("coco", "quickdraw", "openimages")
+HUB_CLS_HEAVY = ("coco", "quickdraw", "quickdraw-50", "openimages")
+#: classifiers trained longer than the rule by picture count
+HUB_CLS_EPOCHS = {"quickdraw": 15, "quickdraw-50": 15}
 
 
 #: boxes a picture above which a dataset trains alone (it needs far more memory)
@@ -945,7 +947,8 @@ def step_hub_cls(root: Path, args, key: str) -> None:
     run = root / "hub" / f"{key}-cls"
     if not (run / "finished").exists():
         pictures = len(scan_folder(data)[1]["train"])
-        epochs = 5 if pictures > 5_000_000 else 10 if pictures > 20000 else 40
+        epochs = HUB_CLS_EPOCHS.get(key) or (5 if pictures > 5_000_000
+                                             else 10 if pictures > 20000 else 40)
         Classifier("ed-s").train(data, epochs=epochs, imgsz=224, batch=128, patience=8,
                                  project=run.parent, name=run.name, workers=args.workers,
                                  fliplr=0.0 if key in NO_FLIP else 0.5,

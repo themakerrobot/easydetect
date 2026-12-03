@@ -88,7 +88,7 @@ header nav .navlink{height:100%;padding-top:0;padding-bottom:0;align-items:cente
 .chips .db small{color:var(--ink3);font-weight:600;font-variant-numeric:tabular-nums}
 .chips .db.on small{color:var(--acc-ink)}
 
-#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px;margin-top:16px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:16px}
 .card{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;background:var(--panel);
   border:1px solid var(--line);border-radius:12px;overflow:hidden;transition:border-color .12s}
 .card:hover{border-color:var(--acc)}

@@ -339,7 +339,8 @@ def cls_sample(model, names: list, val: list, out: Path, tries: int = 300) -> No
 def refresh_cls_samples(repo: str, stage: Path, hub_root: str, dry_run: bool) -> int:
     """Every classifier's sample.jpg drawn again by cls_sample() from its val
     pictures (``<hub_root>/<dataset>-cls``, or ``<hub_root>/<dataset>/cls`` for a
-    classification set), with the model on the hub; one commit."""
+    classification set), with the model on the hub, and the dataset's thumb.jpg
+    with it where the classifier is all the dataset has; one commit."""
     from huggingface_hub import CommitOperationAdd, HfApi, hf_hub_download
 
     from easydetect import Classifier, downloads
@@ -364,6 +365,9 @@ def refresh_cls_samples(repo: str, stage: Path, hub_root: str, dry_run: bool) ->
         out = stage / key / "sample.jpg"
         cls_sample(model, names, splits["val"], out)
         ops.append(CommitOperationAdd(f"{key}/sample.jpg", str(out)))
+        # a classifier alone: its picture is the card's
+        if "detect" not in task_of(index, dataset):
+            ops.append(CommitOperationAdd(f"{dataset}/thumb.jpg", str(out)))
         print(f"{key}: sample drawn again", flush=True)
     if ops and not dry_run:
         HfApi().create_commit(repo, ops, commit_message=f"{len(ops)} classifier samples, 2 x 2")

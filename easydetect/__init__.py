@@ -24,7 +24,7 @@ needs numpy/opencv/openvino/pyyaml; training adds
 
 from __future__ import annotations
 
-__version__ = "0.8.1"
+__version__ = "0.8.2"
 
 from .classify import Classifier, ClsResult
 from .errors import DownloadError, EasyDetectError, ModelNotFoundError, TorchRequiredError

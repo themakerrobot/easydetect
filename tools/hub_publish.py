@@ -538,7 +538,7 @@ def front_readme(index: dict, repo: str = REPO) -> str:
         "  shown in the table and on its page: keep the credit, and check them before commercial "
         "use.", "",
         "## Quick start (no PyTorch)", "",
-        "```bash", "pip install -U easydetect        # 0.8.0 or later", "```", "",
+        "```bash", "pip install -U easydetect        # 0.8.2 or later", "```", "",
         f"Download a model's folder (its page, or `hf download {repo} --include "
         f"'{example}/*' --local-dir hub`), then:", "",
         "```python", "from easydetect import Detector", "",

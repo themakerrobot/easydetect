@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.2
 
 - A model file downloaded fresh from easydetect's Hugging Face repos also asks
   for the repo's `config.json`, the file the Hub counts downloads by.

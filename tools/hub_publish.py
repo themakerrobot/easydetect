@@ -357,8 +357,9 @@ def refresh_cls_samples(repo: str, stage: Path, hub_root: str, dry_run: bool) ->
         if data is None:
             print(f"{key}: no val pictures under {root}; kept as it is", flush=True)
             continue
+        # on the CPU: a few dozen pictures, and no PyTorch here to bring cuDNN along
         model = Classifier(downloads.download_hub(f"hub:{key}"), backend="onnxruntime",
-                           device=GPU, verbose=False)
+                           device="CPU", verbose=False)
         names, splits = scan_folder(data)
         out = stage / key / "sample.jpg"
         cls_sample(model, names, splits["val"], out)

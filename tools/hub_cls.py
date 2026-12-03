@@ -57,7 +57,15 @@ THIRD = ["rf100-aquarium-qlnqy", "rf100-underwater-objects-5v7p8", "channel-isla
          "rf100vl-water-meter", "rf100vl-ball"]
 #: classification sets, downloaded as they are (see native())
 NATIVE = ["fashion-mnist", "kmnist", "eurosat", "caltech-101", "rock-paper-scissors",
-          "quickdraw"]
+          "quickdraw", "quickdraw-50"]
+#: Quick, Draw! for a classroom: 50 things children know, few that look alike
+QUICKDRAW_50 = [
+    "cat", "dog", "fish", "bird", "rabbit", "snake", "butterfly", "spider", "elephant", "giraffe",
+    "octopus", "snail", "apple", "banana", "ice cream", "pizza", "carrot", "grapes", "donut",
+    "sun", "moon", "star", "cloud", "tree", "flower", "rainbow", "lightning", "house", "car",
+    "bicycle", "airplane", "umbrella", "clock", "key", "scissors", "eyeglasses", "t-shirt", "book",
+    "light bulb", "guitar", "ladder", "cup", "crown", "sailboat", "smiley face", "eye", "hand",
+    "snowman", "triangle", "square"]
 ALL = FIRST + SECOND + THIRD + NATIVE
 #: where a mirror image is another thing (a letter, a digit, an arrow, a label)
 NO_FLIP = {"mnist", "rf100-sign-language-sokdr", "rf100-digits-t2eg6", "rf100-soda-bottles",
@@ -475,6 +483,27 @@ def quickdraw(folder: str | Path, workers: int = 16) -> Path:
     return out
 
 
+def quickdraw_subset(folder: str | Path, classes: list[str] = QUICKDRAW_50) -> Path:
+    """``classes`` of Quick, Draw! as their own set: ``folder/cls`` linking to the
+    full set's folders (``quickdraw`` beside ``folder``, laid out first if needed)."""
+    folder = Path(folder).expanduser()
+    out = folder / "cls"
+    if (out / ".ready").exists():
+        return out
+    full = native("quickdraw", folder.parent / "quickdraw")
+    shutil.rmtree(out, ignore_errors=True)
+    for split in ("train", "val"):
+        (out / split).mkdir(parents=True, exist_ok=True)
+        for name in classes:
+            src = full / split / folder_name(name)
+            if not src.is_dir():
+                raise SystemExit(f"{src}: not in Quick, Draw!")
+            (out / split / folder_name(name)).symlink_to(src.resolve(), target_is_directory=True)
+    (out / ".ready").touch()
+    print(f"{out}: Quick, Draw! {len(classes)} classes", flush=True)
+    return out
+
+
 def native(key: str, folder: str | Path) -> Path:
     """The classification set ``key`` (one of NATIVE, or mnist) under ``folder``;
     one process at a time lays it out (another waits, then finds it ready)."""
@@ -487,7 +516,8 @@ def native(key: str, folder: str | Path) -> Path:
         if key in IDX_SETS:
             return idx_set(key, folder)
         return {"eurosat": eurosat, "caltech-101": caltech101,
-                "rock-paper-scissors": rock_paper_scissors, "quickdraw": quickdraw}[key](folder)
+                "rock-paper-scissors": rock_paper_scissors, "quickdraw": quickdraw,
+                "quickdraw-50": quickdraw_subset}[key](folder)
 
 
 def main() -> int:

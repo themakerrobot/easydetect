@@ -213,23 +213,53 @@ def crops(data_yaml: str | Path, out: str | Path, per_class: tuple[int, int] = P
     return out
 
 
+def _whole(path: Path, name: str | None = None) -> bool:
+    """An archive that opens (a cut-off download does not); ``name`` decides
+    the kind when ``path`` is a partial file."""
+    import tarfile
+    import zipfile
+
+    name = name or path.name
+    if name.endswith(".zip"):
+        return zipfile.is_zipfile(path)
+    if name.endswith((".tar.gz", ".tgz")):
+        try:
+            with tarfile.open(path) as tar:
+                for _ in tar:
+                    pass
+            return True
+        except (tarfile.TarError, OSError, EOFError):
+            return False
+    return True
+
+
 def _get(url: str, dest: Path, tries: int = 5) -> Path:
-    """``url`` saved as ``dest`` (kept if already there)."""
+    """``url`` saved as ``dest`` (kept if already there and whole). A transfer
+    shorter than the server said, or an archive that does not open, is fetched
+    again."""
     import time
     import urllib.request
 
-    if dest.exists():
+    if dest.exists() and _whole(dest):
         return dest
+    dest.unlink(missing_ok=True)
     dest.parent.mkdir(parents=True, exist_ok=True)
     part = dest.with_name(dest.name + ".part")
     for attempt in range(tries):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "easydetect-hub"})
             with urllib.request.urlopen(req, timeout=300) as r, open(part, "wb") as f:
+                size = int(r.headers.get("Content-Length") or 0)
                 shutil.copyfileobj(r, f, 1 << 20)
+            got = part.stat().st_size
+            if size and got != size:
+                raise OSError(f"got {got:,} of {size:,} bytes")
+            if not _whole(part, dest.name):
+                raise OSError("the archive does not open")
             part.rename(dest)
             return dest
         except OSError as e:
+            part.unlink(missing_ok=True)
             if attempt == tries - 1:
                 raise
             print(f"{url}: {e}; again", flush=True)

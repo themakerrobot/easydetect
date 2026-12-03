@@ -375,7 +375,8 @@ def _by_dataset(index: dict) -> dict:
     return grouped
 
 
-HEADER = "| | dataset | classes | 320&nbsp;px (8&#8209;bit) | 640&nbsp;px | licence |"
+HEADER = ("| | dataset | classes | ed-s 320&nbsp;px (8&#8209;bit) | ed-s 640&nbsp;px | "
+          "ed-l 640&nbsp;px | licence |")
 #: the front page's gallery, in this order (those on the hub)
 SHOWCASE = ("coco", "ap10k", "oxford-pets", "rf100-aquarium-qlnqy", "rf100-chess-pieces-mjzgj",
             "gwhd", "rf100-poker-cards-cxcvz", "d-fire", "swinepose", "everwatch",
@@ -405,10 +406,10 @@ def front_readme(index: dict, repo: str = REPO) -> str:
         first = next(iter(models.values()))
         thumb = f"https://huggingface.co/{repo}/resolve/main/{dataset}/thumb.jpg"
         cells = []
-        for size in (320, 640):
+        for variant, size in (("ed-s", 320), ("ed-s", 640), ("ed-l", 640)):
             m = next((m for m in models.values()
                       if m["imgsz"] == size and m.get("task", "detect") == "detect"
-                      and m.get("model", "ed-s") == "ed-s"), None)
+                      and m.get("model", "ed-s") == variant), None)
             cells.append("—" if m is None else f"{m['map50_95']:.3f}" + (
                 f" ({m['map50_95_int8']:.3f})" if m.get("map50_95_int8") else ""))
         group = category(dataset)
@@ -416,13 +417,13 @@ def front_readme(index: dict, repo: str = REPO) -> str:
         sections.setdefault(group, []).append(
             f"| <img src=\"{thumb}\" width=\"120\" height=\"90\"> | "
             f"[{short_title(first['title'])}]({dataset}/)<br><sub>{group} · {tasks}</sub> | "
-            f"{len(first['classes'])} | {cells[0]} | {cells[1]} | "
+            f"{len(first['classes'])} | {cells[0]} | {cells[1]} | {cells[2]} | "
             f"{short_license(first['license']).replace(' ', '&nbsp;')} |")
     order = [c for c in [*CATEGORIES, "Other"] if c in sections]
     contents = " · ".join(f"{c} ({len(sections[c])})" for c in order)
     # one table (every row the same widths), grouped by category, each row
     # naming its own under the dataset
-    tables = [HEADER, "| --- | --- | --- | --- | --- | --- |",
+    tables = [HEADER, "| --- | --- | --- | --- | --- | --- | --- |",
               *(row for c in order for row in sections[c]), ""]
     others = []
     for dataset, models in _by_dataset(index).items():
@@ -464,9 +465,16 @@ def front_readme(index: dict, repo: str = REPO) -> str:
     big = [k for k in sorted(index) if k.endswith("-640")]
     example = next((k for k in big if k.startswith("taco/")), (big or sorted(index))[0])
     small = next((k for k in sorted(index) if k.endswith("-320")), example)
-    # a model is a dataset's detector, mask or keypoint model, its sizes counted once
+    # every model file set counts, by kind, as the web page counts them
     datasets = len(_by_dataset(index))
-    models = len({(k.split("/", 1)[0], m.get("task", "detect")) for k, m in index.items()})
+    models = len(index)
+    kinds = {}
+    for m in index.values():
+        kind = (f"{m.get('model', 'ed-s')} {m['imgsz']} classifiers"
+                if m.get("task") == "classify" else f"{m.get('model', 'ed-s')} {m['imgsz']}")
+        kinds[kind] = kinds.get(kind, 0) + 1
+    split = " · ".join(f"{k}: {kinds[k]}" for k in sorted(
+        kinds, key=lambda k: ("classifiers" in k, "ed-l" in k, k)))
     by_task = {}
     for k, m in index.items():
         by_task.setdefault(m.get("task", "detect"), set()).add(k.split("/", 1)[0])
@@ -496,6 +504,7 @@ def front_readme(index: dict, repo: str = REPO) -> str:
         "<div align=\"center\">", "",
         "# easydetect hub", "",
         f"### {models} ready-to-run vision models for {datasets} public datasets", "",
+        f"{split}", "",
         "**Find objects, outline them, place keypoints, name what a picture shows: "
         "on a laptop CPU,**  ",
         "**an Intel NPU or a Raspberry Pi. No PyTorch, no GPU, one file.**", "",
@@ -587,8 +596,8 @@ def front_readme(index: dict, repo: str = REPO) -> str:
         "the detector |",
         "| `model.json` | classes, size, score, dataset licence |", "",
         "## Models", "",
-        "ed-s. mAP50-95 on each dataset's own val split, COCO's way; in brackets",
-        "the 8-bit file.", "",
+        "mAP50-95 on each dataset's own val split, COCO's way; in brackets the 8-bit",
+        "file. ed-l 640 is there for the datasets where it scores above ed-s (for a GPU).", "",
         f"{datasets} datasets: {contents}", "", *tables,
         "\\* more terms on the dataset's page (the pictures' own licences).", "", *others,
         "## Licence", "",
@@ -819,6 +828,53 @@ def refresh_samples(repo: str, stage: Path, dataset: str, data: str, dry_run: bo
     return 0
 
 
+def _score(m: dict | None):
+    """A model's score; entries published before ``score`` was recorded have
+    only their mAP50-95."""
+    m = m or {}
+    return m.get("score", m.get("map50_95"))
+
+
+def remove_unbeaten(repo: str, stage: Path, dry_run: bool) -> int:
+    """Take down the larger models (ed-l) that do not score above the ed-s of
+    the same dataset, task and size, as ``--beat`` would have kept them off:
+    their folders, their rows in the list, and the pages that name them."""
+    from huggingface_hub import CommitOperationAdd, CommitOperationDelete, HfApi, hf_hub_download
+
+    with _publishing(stage):
+        index = json.loads(Path(hf_hub_download(repo, "index.json",
+                                                force_download=True)).read_text())
+        gone = []
+        for key, m in index.items():
+            if m.get("model", "ed-s") == "ed-s":
+                continue
+            dataset, name = key.split("/", 1)
+            rival = index.get(f"{dataset}/" + name.replace(m["model"], "ed-s", 1))
+            ours, theirs = _score(m), _score(rival)
+            if rival is not None and theirs is not None and not (ours is not None
+                                                                 and ours > theirs):
+                print(f"{key}: {ours} is not above ed-s's {theirs}", flush=True)
+                gone.append(key)
+        if not gone:
+            print("nothing to take down")
+            return 0
+        for key in gone:
+            del index[key]
+        _fill_categories(index)
+        ops = [CommitOperationDelete(f"{key}/", is_folder=True) for key in gone]
+        ops += [CommitOperationAdd("index.json", json.dumps(index, ensure_ascii=False,
+                                                            indent=2).encode()),
+                CommitOperationAdd("README.md", front_readme(index, repo).encode())]
+        for dataset in sorted({key.split("/", 1)[0] for key in gone}):
+            ops.append(CommitOperationAdd(f"{dataset}/README.md",
+                                          dataset_readme(dataset, index).encode()))
+        if not dry_run:
+            HfApi().create_commit(repo, ops, commit_message=f"take down {len(gone)} models "
+                                  "that do not score above ed-s")
+        print(f"{len(gone)} taken down" + (" (dry run)" if dry_run else ""))
+    return 0
+
+
 def refresh_pages(repo: str, stage: Path, dry_run: bool) -> int:
     """The list, the front page, every dataset's page and the model.json of
     models published with older wording, rewritten from what hub_publish.py
@@ -898,8 +954,12 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true", help="build, do not upload")
     parser.add_argument("--beat", help="publish only if it scores above this model of the same "
                         "dataset in the repo (e.g. ed-s-640 for an ed-l)")
+    parser.add_argument("--remove-unbeaten", action="store_true",
+                        help="take down the ed-l models that do not score above ed-s")
     args = parser.parse_args()
     sys.stdout.reconfigure(line_buffering=True)
+    if args.remove_unbeaten:
+        return remove_unbeaten(args.repo, Path(args.stage).expanduser(), args.dry_run)
     if args.refresh_samples:
         if not (args.dataset and args.data):
             parser.error("--refresh-samples needs --dataset and --data")
@@ -964,8 +1024,8 @@ def main() -> int:
                                                      force_download=True)).read_text())
         except EntryNotFoundError:
             listed = {}
-        rival = listed.get(f"{args.dataset}/{args.beat}{TASKS[args.task][0]}") or {}
-        theirs, ours = rival.get("score"), info.get("score")
+        rival = listed.get(f"{args.dataset}/{args.beat}{TASKS[args.task][0]}")
+        theirs, ours = _score(rival), _score(info)
         number = (int, float)
         if isinstance(theirs, number) and not (isinstance(ours, number) and ours > theirs):
             print(f"{key}: {ours} is not above {args.beat}'s {theirs}; not published")

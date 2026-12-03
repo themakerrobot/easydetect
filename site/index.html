@@ -309,11 +309,11 @@ function renderTasks() {
 }
 function renderFacts() {
   const n = S.datasets.length;
-  // a model is a dataset's detector, mask or keypoint model: its 320 and 640 px sizes count once
-  const models = S.datasets.reduce((k, d) => k + d.tasks.length, 0);
-  // and how many there are of each kind: ed-s at 320 and 640 px, ed-l at 640
+  // every model, and how many there are of each kind (they add up to it):
+  // ed-s at 320 and 640 px, ed-l at 640, the classifiers at 224
+  const models = S.datasets.reduce((k, d) => k + d.variants.length, 0);
   const count = (size, rank) => S.datasets.reduce((k, d) => k + d.variants.filter((v) => v.imgsz === size && RANK(v) === rank).length, 0);
-  const kinds = n ? [["ed-s 320", count(320, 1)], ["ed-s 640", count(640, 1)], ["ed-l 640", count(640, 3)]].filter(([, c]) => c) : [];
+  const kinds = n ? [["ed-s 320", count(320, 1)], ["ed-s 640", count(640, 1)], ["ed-l 640", count(640, 3)], [t("classify") + " 224", count(224, 1)]].filter(([, c]) => c) : [];
   $("facts").innerHTML = `<div><b>${n || "—"}</b><span>${esc(t("datasets"))}</span></div>
     <div><b>${models || "—"}</b><span>${esc(t("models"))}</span></div>
     <div class="split">${kinds.map(([k, c]) => `<span><i>${k}</i>${c}</span>`).join("")}</div>`;

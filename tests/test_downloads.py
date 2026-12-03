@@ -75,7 +75,7 @@ def test_labels_txt_is_optional_when_fetching_an_ir(tmp_path, monkeypatch):
     monkeypatch.setenv("EASYDETECT_HOME", str(tmp_path))
     wanted = []
 
-    def fake_download(url, dest, progress=True):
+    def fake_download(url, dest, progress=True, count=True):
         wanted.append(dest.name)
         if dest.name == "labels.txt":
             raise DownloadError("HTTP 404")
@@ -217,3 +217,43 @@ def test_hf_names(monkeypatch, tmp_path):
         downloads.resolve_hf("hf:a/missing")
     with pytest.raises(ModelNotFoundError):
         downloads.resolve_hf("hf:onlyowner")
+
+
+def test_a_load_is_counted_once(monkeypatch, tmp_path):
+    """A hub keypoint model is its detector and the network beside it: one
+    count. An hf: name's config.json read is the count of that load."""
+    import json
+    import urllib.request
+
+    from easydetect import downloads
+
+    monkeypatch.setenv("EASYDETECT_HOME", str(tmp_path))
+    monkeypatch.delenv("EASYDETECT_NO_COUNT", raising=False)
+    pings = []
+
+    class _Done:
+        def close(self):
+            pass
+
+    monkeypatch.setattr(urllib.request, "urlopen",
+                        lambda req, timeout=None: pings.append(req.full_url) or _Done())
+    fetched = []
+
+    def fake_download(url, dest, progress=True, count=True):
+        fetched.append(url)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(b"x")
+        if count:
+            downloads._count(url)
+        return dest
+
+    monkeypatch.setattr(downloads, "download", fake_download)
+    downloads.download_hub("hub:ap10k/ed-s-640-pose")
+    assert len(fetched) == 2 and len(pings) == 1          # detector + pose.onnx, one count
+
+    monkeypatch.setattr(downloads, "read_url_bytes",
+                        lambda url, timeout=None: json.dumps(
+                            {"easydetect": {"model": "hub:coco/ed-s-640"}}).encode())
+    name = downloads.resolve_hf("hf:leeyunjai/easydetect-hub")
+    downloads.download_hub(name)
+    assert len(pings) == 1                                 # the config read was the count

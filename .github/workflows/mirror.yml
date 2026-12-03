@@ -177,6 +177,19 @@ jobs:
           )
           print(info)
           PY
+      - name: easydetect-hub's config.json (the model hf:leeyunjai/easydetect-hub loads)
+        if: ${{ inputs.readme_only }}
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          python - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+          print(HfApi(token=os.environ["HF_TOKEN"]).upload_file(
+              path_or_fileobj="tools/hub_config.json", path_in_repo="config.json",
+              repo_id="leeyunjai/easydetect-hub", repo_type="model",
+              commit_message="config.json: the model hf:leeyunjai/easydetect-hub loads"))
+          PY
       - name: Download the keypoint model back, the way users will
         if: ${{ env.POSE != '' }}
         run: |

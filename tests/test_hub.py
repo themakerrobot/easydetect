@@ -37,7 +37,7 @@ def test_a_hub_model_is_fetched_once_into_the_cache(tmp_path, monkeypatch):
     monkeypatch.setenv("EASYDETECT_HUB_URL", "https://example.org/hub")
     fetched = []
 
-    def fake(url, dest, progress=True):
+    def fake(url, dest, progress=True, count=True):
         fetched.append(url)
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(b"x")
@@ -58,7 +58,7 @@ def test_a_hub_model_is_fetched_once_into_the_cache(tmp_path, monkeypatch):
 def test_an_ir_without_its_names_file_gets_them_from_model_json(tmp_path, monkeypatch):
     monkeypatch.setenv("EASYDETECT_HOME", str(tmp_path))
 
-    def fake(url, dest, progress=True):
+    def fake(url, dest, progress=True, count=True):
         if url.endswith(".names.json"):
             raise DownloadError("HTTP 404")
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -103,7 +103,7 @@ def test_a_model_address_is_fetched_once(tmp_path, monkeypatch):
     monkeypatch.setenv("EASYDETECT_HOME", str(tmp_path))
     fetched = []
 
-    def fake(url, dest, progress=True):
+    def fake(url, dest, progress=True, count=True):
         fetched.append(url)
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(b"x")
@@ -128,7 +128,7 @@ def test_a_mask_or_keypoint_model_comes_with_its_network(tmp_path, monkeypatch):
     monkeypatch.setenv("EASYDETECT_HUB_URL", "https://example.org/hub")
     fetched = []
 
-    def fake(url, dest, progress=True):
+    def fake(url, dest, progress=True, count=True):
         fetched.append(url)
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(b"x")
@@ -153,7 +153,7 @@ def test_a_model_published_before_dataset_names_is_still_found(tmp_path, monkeyp
     monkeypatch.setenv("EASYDETECT_HUB_URL", "https://example.org/hub")
     fetched = []
 
-    def fake(url, dest, progress=True):
+    def fake(url, dest, progress=True, count=True):
         fetched.append(url)
         if "/taco-" in url or "/coco-" in url or ".mask_decoder" in url:
             raise DownloadError("HTTP 404")

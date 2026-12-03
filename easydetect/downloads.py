@@ -127,9 +127,9 @@ def download_hub(name: str) -> Path:
         if head:
             own = f"{stem.removesuffix('-int8')}.{head}"
             try:
-                download(f"{base}/{own}", dest / own)
+                download(f"{base}/{own}", dest / own, count=False)
             except DownloadError:
-                download(f"{base}/{head}", dest / head)
+                download(f"{base}/{head}", dest / head, count=False)
     except DownloadError as exc:
         raise ModelNotFoundError(
             f"{name!r} is not on easydetect-hub ({exc}). See what is: easydetect hub") from exc
@@ -185,6 +185,7 @@ def resolve_hf(name: str) -> str:
     if not cached.exists() or time.time() - cached.stat().st_mtime > 86400:
         try:
             data = read_url_bytes(f"{HF}/{repo}/resolve/main/config.json")
+            _READ_CONFIG.add(f"{HF}/{repo}/resolve/main")
             cached.parent.mkdir(parents=True, exist_ok=True)
             cached.write_bytes(data)
         except DownloadError as exc:
@@ -280,11 +281,19 @@ def read_url_bytes(url: str, timeout: float = _TIMEOUT) -> bytes:
 _COUNTED = (".onnx", ".xml", ".pt")
 
 
+#: repos whose config.json an hf: name has just read: that request was the
+#: load's count, so the model file downloaded after it is not counted again
+_READ_CONFIG: set[str] = set()
+
+
 def _count(url: str) -> None:
     if os.environ.get("EASYDETECT_NO_COUNT") or not url.lower().split("?")[0].endswith(_COUNTED):
         return
     for base in (DEFAULT_ASSETS_URL, DEFAULT_HUB_URL):
         if url.startswith(base + "/"):
+            if base in _READ_CONFIG:
+                _READ_CONFIG.discard(base)
+                return
             request = urllib.request.Request(f"{base}/config.json", method="HEAD",
                                              headers={"User-Agent": "easydetect"})
             try:
@@ -294,7 +303,7 @@ def _count(url: str) -> None:
             return
 
 
-def download(url: str, dest: Path, progress: bool = True) -> Path:
+def download(url: str, dest: Path, progress: bool = True, count: bool = True) -> Path:
     """Download ``url`` to ``dest`` (atomically). Existing files are reused.
 
     A transfer cut short is an error, not a file: what arrived is checked
@@ -357,7 +366,8 @@ def download(url: str, dest: Path, progress: bool = True) -> Path:
         tmp.unlink(missing_ok=True)
         raise DownloadError(f"could not fetch {url}: {exc}") from exc
     os.replace(tmp, dest)
-    _count(url)
+    if count:
+        _count(url)
     return dest
 
 
@@ -367,7 +377,8 @@ def _asset(name: str, filename: str, required: bool = True) -> Path | None:
         return dest
     url = f"{assets_url()}/{name}/{filename}"
     try:
-        return download(url, dest)
+        # the segmenter and keypoint models go with a detector: one load, counted once
+        return download(url, dest, count=name not in ("mobile_sam", "pose"))
     except DownloadError:
         if required:
             raise

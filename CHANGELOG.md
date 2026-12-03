@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- A load is counted once on Hugging Face: the network beside a hub detector
+  (`-seg`, `-pose`), the segmenter and the keypoint model no longer count, and
+  an `hf:` name's read of `config.json` is that load's count.
+
 ## 0.8.3
 
 - `Detector("hf:<owner>/<repo>")` (and `Classifier`): the model a Hugging Face

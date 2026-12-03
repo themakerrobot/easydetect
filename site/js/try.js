@@ -328,7 +328,18 @@ async function camera() {
   $("cam").textContent = t("camOff"); $("cam").classList.add("on");
   let stream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: S.facing }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    const size = { width: { ideal: 1280 }, height: { ideal: 720 } };
+    // a phone may still hold the camera just closed: busy once, try again shortly
+    const open = async (video) => {
+      try { return await navigator.mediaDevices.getUserMedia({ video, audio: false }); }
+      catch (e) {
+        if (e && (e.name === "NotReadableError" || e.name === "AbortError")) { await new Promise((r) => setTimeout(r, 500)); return navigator.mediaDevices.getUserMedia({ video, audio: false }); }
+        throw e;
+      }
+    };
+    // a camera picked by its id (the switch button), else the side asked for
+    try { stream = await open(S.camId ? { deviceId: { exact: S.camId }, ...size } : { facingMode: { ideal: S.facing }, ...size }); }
+    catch (e) { if (!S.camId) throw e; S.camId = null; stream = await open({ facingMode: { ideal: S.facing }, ...size }); }
   } catch (e) {
     if (ticket === camTicket) { S.camOpening = false; $("cam").textContent = t("camOn"); $("cam").classList.remove("on"); toast(camWhy(e)); }
     return;
@@ -350,14 +361,29 @@ function startLive(video, cam) {
     onResult: ({ all, dets, fps }) => { if (S.live !== live) return; S.fps = fps; S.count = dets.length; drawFound(all, S.model); stat(); },
     onError: (e) => { console.error(e); if (S.live === live) { toast(t("err") + (e.message || e)); stopLive(); } } });
 }
-function stopLive() {
+function stopLive(keep = true) {
   const live = S.live; if (!live) return;
   live.loop.stop(); S.live = null;
   const v = live.video; const f = live.loop.frame;
-  if (f) { const c = document.createElement("canvas"); c.width = f.width; c.height = f.height; c.getContext("2d").drawImage(f, 0, 0); S.last = { src: c }; if (S.model) analyse(c, true).catch((e) => console.error(e)); }
+  if (f && keep) { const c = document.createElement("canvas"); c.width = f.width; c.height = f.height; c.getContext("2d").drawImage(f, 0, 0); S.last = { src: c }; if (S.model) analyse(c, true).catch((e) => console.error(e)); }
   if (v.srcObject) { v.srcObject.getTracks().forEach((tr) => tr.stop()); v.srcObject = null; }
   v.pause(); if (v.src && v.src.startsWith("blob:")) URL.revokeObjectURL(v.src);
   $("cam").textContent = t("camOn"); $("cam").classList.remove("on"); $("flipCam").hidden = true;
+}
+
+/* the next camera: by its id (a laptop's cameras name no side), the other side
+   as well for a phone; the frame shown is not analysed, the new camera is */
+async function flipCamera() {
+  const v = $("vid");
+  const now = v.srcObject && v.srcObject.getVideoTracks()[0];
+  const id = now && now.getSettings ? now.getSettings().deviceId : null;
+  let cams = [];
+  try { cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput" && d.deviceId); } catch {}
+  const at = cams.findIndex((d) => d.deviceId === id);
+  S.camId = cams.length > 1 ? cams[(at + 1) % cams.length].deviceId : null;
+  S.facing = S.facing === "user" ? "environment" : "user";
+  stopLive(false);
+  await camera();
 }
 
 let toastTimer;
@@ -398,7 +424,7 @@ for (const [zone, on] of [[$("mineDrop"), (fs) => addMine(fs)], [$("stage"), (fs
 }
 $("pick").addEventListener("change", (e) => { const f = e.target.files[0]; if (f) openFile(f); e.target.value = ""; });
 $("cam").addEventListener("click", camera);
-$("flipCam").addEventListener("click", () => { S.facing = S.facing === "user" ? "environment" : "user"; stopLive(); camera(); });
+$("flipCam").addEventListener("click", flipCamera);
 let ct;
 $("conf").addEventListener("input", () => {
   S.conf = Number($("conf").value); $("confV").textContent = S.conf.toFixed(2);

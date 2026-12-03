@@ -171,6 +171,15 @@ export class Model {
 
   release() { for (const s of [this.det, this.pose, this.encoder, this.decoder]) s?.release?.(); }
 
+  /** One session run at a time: ONNX Runtime Web cannot run a session twice at
+      once, and a live camera, a still picture and a switch of camera can each
+      ask for one. */
+  run(session, feeds) {
+    const go = (this.queue || Promise.resolve()).then(() => session.run(feeds));
+    this.queue = go.catch(() => {});
+    return go;
+  }
+
   /** The same model again on the CPU (WASM): for a GPU that fails mid-run. */
   async toWasm() {
     if (this.ep !== "webgpu" || !this.bytes) return false;
@@ -192,7 +201,7 @@ export class Model {
     g.drawImage(src, 0, 0, S, S);
     const px = g.getImageData(0, 0, S, S).data;
     const x = new ort.Tensor("float32", planar(px, S * S, 1 / 255), [1, 3, S, S]);
-    const out = await this.det.run({ [this.inName]: x });
+    const out = await this.run(this.det, { [this.inName]: x });
     const names = this.det.outputNames;
     const boxes = out[names.includes("boxes") ? "boxes" : names[0]];
     const scores = out[names.includes("scores") ? "scores" : names[1]];
@@ -206,7 +215,7 @@ export class Model {
     g.drawImage(src, 0, 0, S, S);
     const px = g.getImageData(0, 0, S, S).data;
     const x = new ort.Tensor("float32", planar(px, S * S, 1 / 255), [1, 3, S, S]);
-    const out = await this.det.run({ [this.inName]: x });
+    const out = await this.run(this.det, { [this.inName]: x });
     return Array.from(out[this.det.outputNames[0]].data);
   }
 
@@ -280,7 +289,7 @@ export class Model {
       }
     });
     const name = this.pose.inputNames[0];
-    const out = await this.pose.run({ [name]: new ort.Tensor("float32", data, [count, 3, H, W]) });
+    const out = await this.run(this.pose, { [name]: new ort.Tensor("float32", data, [count, 3, H, W]) });
     const [xo, yo] = this.pose.outputNames.map((k) => out[k]);
     const K = xo.dims[1], BX = xo.dims[2], BY = yo.dims[2];
     const xs = xo.data, ys = yo.data;
@@ -316,7 +325,7 @@ export class Model {
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
     g.drawImage(src, 0, 0, Math.round(w * s), Math.round(h * s));
     const px = g.getImageData(0, 0, S, S).data;
-    const out = await this.encoder.run({ [this.encoder.inputNames[0]]: new ort.Tensor("float32", planar(px, S * S, 1), [1, 3, S, S]) });
+    const out = await this.run(this.encoder, { [this.encoder.inputNames[0]]: new ort.Tensor("float32", planar(px, S * S, 1), [1, 3, S, S]) });
     return { emb: out[this.encoder.outputNames[0]], scale: s, w, h };
   }
 
@@ -329,7 +338,7 @@ export class Model {
     const coords = new Float32Array(N * 4), labels = new Float32Array(N * 2);
     rows.forEach((d, i) => { for (let j = 0; j < 4; j++) coords[i * 4 + j] = d.box[j] * scale; labels[i * 2] = 2; labels[i * 2 + 1] = 3; });
     const r = 256 / Math.max(w, h);
-    const out = await this.decoder.run({
+    const out = await this.run(this.decoder, {
       image_embeddings: emb,
       point_coords: new ort.Tensor("float32", coords, [N, 2, 2]),
       point_labels: new ort.Tensor("float32", labels, [N, 2]),

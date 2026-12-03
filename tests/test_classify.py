@@ -184,3 +184,15 @@ def test_onnx_classifier_runs_without_torch(trained):
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
                           timeout=300, env=dict(os.environ))
     assert done.returncode == 0, done.stdout + done.stderr
+
+
+def test_a_picture_by_its_web_address(monkeypatch):
+    """A picture's address reads like a file, as Detector takes it."""
+    import cv2
+
+    from easydetect import classify, downloads
+
+    ok, buf = cv2.imencode(".png", np.full((32, 32, 3), 200, np.uint8))
+    monkeypatch.setattr(downloads, "read_url_bytes", lambda url, timeout=None: buf.tobytes())
+    [(img, name)] = classify._read_sources("https://example.com/cat.png")
+    assert img.shape == (32, 32, 3) and name == "https://example.com/cat.png"

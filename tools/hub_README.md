@@ -63,24 +63,39 @@ by hand.
 ## Quick start
 
 ```bash
-pip install easydetect          # OpenVINO and ONNX Runtime, no PyTorch
+pip install easydetect   # no PyTorch
 ```
+
+Find objects:
 
 ```python
 from easydetect import Detector
 
-model = Detector("ed-s")                 # downloads ed-s/ from this repo once
+model = Detector("ed-s")   # from this repo, once
 results = model("photo.jpg", conf=0.5)
 results[0].save("result.jpg")
 
-for r in model.predict(0, stream=True, show=True):   # webcam; q or Esc quits
+# the webcam; q or Esc quits
+for r in model.predict(0, stream=True, show=True):
     pass
 ```
 
 ```python
-Detector("ed-s", device="NPU")             # an Intel NPU (Core Ultra)
-Detector("ed-s", task="segment")           # outlines, with MobileSAM
-Detector("ed-s", task="pose")              # 17 body keypoints
+Detector("ed-s", device="NPU")    # Intel NPU
+Detector("ed-s", task="segment")  # outlines
+Detector("ed-s", task="pose")     # 17 keypoints
+```
+
+Say what a picture shows, with a classifier from
+[easydetect hub](https://huggingface.co/leeyunjai/easydetect-hub):
+
+```python
+from easydetect import Classifier
+
+model = Classifier("hub:fashion-mnist/ed-s-224-cls")
+r = model("photo.jpg")[0]
+print(r.name, r.top1conf)   # "Sneaker" 0.97
+print(r.summary())          # the five likeliest
 ```
 
 The package handles resize, decode and drawing, and drops the rare second box on one

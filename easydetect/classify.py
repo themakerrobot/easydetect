@@ -167,7 +167,9 @@ class ClsResult:
 
 
 def _read_sources(source) -> list[tuple[np.ndarray, str | None]]:
-    """Pictures from a path, a folder, a glob, an array (BGR) or a list of these."""
+    """Pictures from a path, a folder, a glob, a picture's web address, an array
+    (BGR) or a list of these."""
+    from .sources import _read_url_image, is_url
     from .utils.imageio import imread
 
     items = source if isinstance(source, (list, tuple)) else [source]
@@ -177,6 +179,9 @@ def _read_sources(source) -> list[tuple[np.ndarray, str | None]]:
             out.append((item, None))
             continue
         text = str(item)
+        if is_url(text):
+            out.append((_read_url_image(text), text))
+            continue
         path = Path(text).expanduser()
         if path.is_dir():
             paths = _images(path)

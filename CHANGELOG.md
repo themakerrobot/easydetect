@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `Classifier` reads a picture by its web address, as `Detector` does.
+
 ## 0.8.4
 
 - A load is counted once on Hugging Face: the network beside a hub detector

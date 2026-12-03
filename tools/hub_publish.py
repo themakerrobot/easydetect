@@ -719,7 +719,43 @@ def dataset_readme(dataset: str, index: dict) -> str:
     return "\n".join([*lines, f"{len(first['classes'])} classes: {names}", "",
                       "| model | task | size | score | value | 8-bit |",
                       "| --- | --- | --- | --- | --- | --- |", *rows,
-                      ""])
+                      "", *usage(dataset, models)])
+
+
+def usage(dataset: str, models: dict) -> list[str]:
+    """A dataset page's "Use it": the code for each kind of model it has, its
+    best detector first, with a link to try it in the browser."""
+    names = {k.split("/", 1)[1]: m for k, m in models.items()}
+    have = lambda n: n in names  # noqa: E731
+    big = "ed-l-640" if have("ed-l-640") else "ed-s-640" if have("ed-s-640") else None
+    code = ["```bash", "pip install -U easydetect        # no PyTorch needed", "```", "",
+            "```python"]
+    if big or have("ed-s-320"):
+        name = big or "ed-s-320"
+        code += ["from easydetect import Detector", "",
+                 f'model = Detector("hub:{dataset}/{name}")      # downloaded once',
+                 'result = model("photo.jpg")[0]',
+                 'result.save("result.jpg")',
+                 "print(result.summary())   # [{'name': ..., 'confidence': ..., 'box': {...}}]"]
+        if have("ed-s-320"):
+            code += ["", f'Detector("hub:{dataset}/ed-s-320-int8")    # 8 bits, for a Raspberry Pi']
+        for task, folder in (("masks", "ed-s-640-seg"), ("keypoints", "ed-s-640-pose")):
+            if have(folder):
+                code += [f'Detector("hub:{dataset}/{folder}")      # with its {task}']
+    if have("ed-s-224-cls"):
+        if code[-1] != "```python":
+            code += [""]
+        code += ["from easydetect import Classifier", "",
+                 f'model = Classifier("hub:{dataset}/ed-s-224-cls")   # what a picture shows',
+                 'result = model("photo.jpg")[0]',
+                 "print(result.name, result.top1conf)   # its answer and how sure",
+                 "print(result.summary())               # the five likeliest"]
+    first = big or ("ed-s-224-cls" if have("ed-s-224-cls") else next(iter(names)))
+    return ["## Use it", "", *code, "```", "",
+            f"Offline: download a model's folder and give its file instead, e.g. "
+            f"`{dataset}-{first}.onnx` (OpenVINO: the `.xml`). "
+            f"[Try it in your browser](https://themakerrobot.github.io/easydetect/try.html#{dataset}/{first}).",
+            ""]
 
 
 def _fill_categories(index: dict) -> None:

@@ -13,6 +13,11 @@ tags:
   - npu
   - raspberry-pi
   - coco
+widget:
+  - src: http://images.cocodataset.org/val2017/000000039769.jpg
+    example_title: Cats
+easydetect:
+  model: ed-s
 ---
 
 <div align="center">

@@ -235,6 +235,7 @@ dialog::backdrop{background:rgba(26,25,22,.45)}
 .stage .view{display:grid;place-items:center;padding:12px;background:var(--panel2)}
 .stage.over .view{outline:2px dashed var(--acc);outline-offset:-8px;background:var(--acc-soft)}
 #out{max-width:100%;max-height:calc(100vh - 170px);height:auto;border-radius:6px;display:block}
+#out.pad{cursor:crosshair;touch-action:none;width:min(100%,calc(100vh - 170px));aspect-ratio:1}
 .drop{display:flex;flex-direction:column;gap:6px;padding:80px 16px}
 .drop b{font-size:15px;color:var(--ink2)}
 .drop span{font-size:13px;color:var(--ink3)}

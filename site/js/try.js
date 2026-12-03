@@ -16,7 +16,7 @@ const T = {
     navModels: "Models", navTry: "Try it on the web", navTryS: "Try it", model: "Model", fromHub: "Hub models", fromMine: "My model",
     mineDrop: "Drop .onnx files here, or click to choose",
     mineHint: "A model exported from the lab or easydetect. For keypoints or masks, also choose the .pose.onnx / .mask_decoder.onnx beside it.",
-    input: "Input", open: "Open a picture or video", camOn: "Turn on the webcam", camOff: "Stop the webcam", camSwap: "Switch camera",
+    input: "Input", open: "Open a picture or video", camOn: "Turn on the webcam", camOff: "Stop the webcam", camSwap: "Switch camera", drawOn: "Draw", drawOff: "Stop drawing", padClear: "Clear", padHint: "Draw with the mouse or a finger: it guesses as you draw",
     conf: "Score threshold", runOn: "Run on", epAuto: "Auto (WebGPU when there is a GPU)", epWasm: "CPU only (WASM)",
     found: "Found", foundHint: "Click a name to hide it or show it again.",
     privacy: "Pictures and videos are processed in this browser only: nothing is uploaded. Models download once and stay in the browser.",
@@ -38,7 +38,7 @@ const T = {
     navModels: "모델", navTry: "웹에서 해 보기", navTryS: "해 보기", model: "모델", fromHub: "허브 모델", fromMine: "내 모델",
     mineDrop: ".onnx 파일을 끌어다 놓거나 클릭하여 선택하십시오",
     mineHint: "lab 또는 easydetect에서 내보낸 모델입니다. 포즈·세그 모델은 함께 있는 .pose.onnx / .mask_decoder.onnx도 같이 선택하십시오.",
-    input: "입력", open: "사진 · 영상 열기", camOn: "웹캠 켜기", camOff: "웹캠 끄기", camSwap: "카메라 바꾸기",
+    input: "입력", open: "사진 · 영상 열기", camOn: "웹캠 켜기", camOff: "웹캠 끄기", camSwap: "카메라 바꾸기", drawOn: "그려 보기", drawOff: "그리기 끝", padClear: "지우기", padHint: "마우스나 손가락으로 그려 보세요. 그리는 동안 맞혀요",
     conf: "점수 기준", runOn: "실행", epAuto: "자동 (GPU가 있으면 WebGPU)", epWasm: "CPU만 (WASM)",
     found: "찾은 것", foundHint: "이름을 클릭하면 숨기거나 다시 표시합니다.",
     privacy: "사진과 영상은 이 브라우저 안에서만 처리되며, 어디에도 업로드되지 않습니다. 모델은 최초 1회 내려받아 브라우저에 저장됩니다.",
@@ -158,9 +158,9 @@ async function build(id, make, note) {
     S.model?.release(); S.model = model;
     S.conf = model.conf; $("conf").value = model.conf; $("confV").textContent = model.conf.toFixed(2);
     S.hidden.clear();
-    $("prg").hidden = true;
+    $("prg").hidden = true; syncDraw();
     $("title").textContent = `${t("ready")} · ${t(model.task)} · ${model.size} ${t("px")} · ${t("epNow").replace("{0}", model.ep === "webgpu" ? "WebGPU" : "WASM")}`;
-    if (S.last) analyse(S.last.src, true).catch((e) => console.error(e));
+    if (S.pad) padRun(); else if (S.last) analyse(S.last.src, true).catch((e) => console.error(e));
   } catch (e) {
     if (id !== S.loadId) return;
     $("prg").hidden = true; $("modelNote").textContent = t("err") + (e.message || e);
@@ -298,7 +298,7 @@ function drawFound(all, model) {
 
 /* pictures, videos and the webcam */
 async function openFile(f) {
-  stopLive();
+  endPad(); stopLive();
   if (f.type.startsWith("video/")) { const v = $("vid"); v.srcObject = null; v.src = URL.createObjectURL(f); await v.play(); startLive(v, false); return; }
   const img = new Image(); img.src = URL.createObjectURL(f);
   await img.decode();
@@ -322,7 +322,7 @@ async function camera() {
     S.camOpening = false; camTicket++; stopLive();
     $("cam").textContent = t("camOn"); $("cam").classList.remove("on"); return;
   }
-  stopLive();
+  endPad(); stopLive();
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast(t("camNoApi")); return; }
   const ticket = ++camTicket; S.camOpening = true;
   $("cam").textContent = t("camOff"); $("cam").classList.add("on");
@@ -386,6 +386,114 @@ async function flipCamera() {
   await camera();
 }
 
+/* ---------------------------------------------------------------- drawing */
+
+/* datasets drawn by hand: "light" lines on black (MNIST's way), "dark" on white */
+const DRAW = { quickdraw: "dark", mnist: "light", kmnist: "light", "rf100-number-ops": "dark" };
+/* the pad is the model's own input size (224 for a classifier, 320 or 640 for a
+   detector), lines in proportion; before a model is loaded, 320 */
+const padSize = () => S.model?.size || 320;
+function drawable() { return S.src === "hub" ? !!DRAW[S.ds] : S.model?.task === "classify"; }
+function syncDraw() {
+  const on = drawable() && (!S.model || ["classify", "detect"].includes(S.model.task));
+  if (!on && S.pad) endPad();
+  if (S.pad && S.pad.n !== padSize()) resizePad(padSize());
+  $("drawBtn").hidden = !on;
+  $("drawBtn").textContent = t(S.pad ? "drawOff" : "drawOn");
+  $("drawBtn").classList.toggle("on", !!S.pad);
+}
+function clearInk() { const g = S.pad.ink.getContext("2d"); g.fillStyle = S.pad.light ? "#000" : "#fff"; g.fillRect(0, 0, S.pad.n, S.pad.n); }
+function lineFor(n, light) { return Math.max(2, Math.round(n * (light ? 0.075 : 0.042))); }
+/* another model while drawing: the drawing carried over to its size */
+function resizePad(n) {
+  const old = S.pad.ink;
+  S.pad.ink = Object.assign(document.createElement("canvas"), { width: n, height: n });
+  S.pad.n = n; S.pad.line = lineFor(n, S.pad.light);
+  const g = S.pad.ink.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(old, 0, 0, n, n);
+  showPad();
+}
+function startPad() {
+  camTicket++; S.camOpening = false; stopLive(false);
+  const light = S.src === "hub" && DRAW[S.ds] === "light";
+  const n = padSize();
+  S.pad = { ink: Object.assign(document.createElement("canvas"), { width: n, height: n }), n, light, line: lineFor(n, light), last: null, busy: false, again: false, at: 0 };
+  clearInk(); S.last = null; S.said = ""; S.count = 0; S.ms = 0;
+  $("out").classList.add("pad"); $("padClear").hidden = false;
+  showPad(); syncDraw(); stat(); toast(t("padHint"));
+}
+function endPad() {
+  if (!S.pad) return;
+  S.pad = null; $("out").classList.remove("pad"); $("padClear").hidden = true; syncDraw();
+}
+function showPad() {
+  const n = S.pad.n, o = $("out"); if (o.width !== n || o.height !== n) { o.width = n; o.height = n; }
+  o.getContext("2d").drawImage(S.pad.ink, 0, 0); o.hidden = false; $("hello").hidden = true;
+}
+function padAt(e) { const r = $("out").getBoundingClientRect(), n = S.pad.n; return { x: (e.clientX - r.left) * n / r.width, y: (e.clientY - r.top) * n / r.height }; }
+function stroke(a, b) {
+  const g = S.pad.ink.getContext("2d");
+  g.strokeStyle = S.pad.light ? "#fff" : "#000"; g.lineWidth = S.pad.line; g.lineCap = "round"; g.lineJoin = "round";
+  g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+}
+function padDown(e) {
+  if (!S.pad) return;
+  e.preventDefault(); $("out").setPointerCapture(e.pointerId);
+  const p = padAt(e); S.pad.last = p; stroke(p, { x: p.x + 0.01, y: p.y }); showPad();
+}
+function padMove(e) {
+  if (!S.pad || !S.pad.last) return;
+  const p = padAt(e); stroke(S.pad.last, p); S.pad.last = p; showPad();
+  if (performance.now() - S.pad.at > 300) padRun();
+}
+function padUp() { if (!S.pad || !S.pad.last) return; S.pad.last = null; padRun(); }
+/* the drawing as the model was taught: a classifier sees it cut to its lines
+   and centred (MNIST's digits fill 20 of 28 px, Quick, Draw!'s the whole) */
+function padInput() {
+  const { ink, light, n: P } = S.pad; const px = ink.getContext("2d").getImageData(0, 0, P, P).data;
+  let x0 = P, y0 = P, x1 = -1, y1 = -1;
+  for (let y = 0; y < P; y++) for (let x = 0; x < P; x++) {
+    const v = px[(y * P + x) * 4];
+    if (light ? v > 128 : v < 128) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  if (x1 < 0) return null;
+  const N = P, side = Math.max(x1 - x0, y1 - y0) + 2, k = (light ? 0.72 : 0.9) * N / side;
+  const c = Object.assign(document.createElement("canvas"), { width: N, height: N }); const g = c.getContext("2d");
+  g.fillStyle = light ? "#000" : "#fff"; g.fillRect(0, 0, N, N); g.imageSmoothingQuality = "high";
+  const w = (x1 - x0 + 2) * k, h = (y1 - y0 + 2) * k;
+  g.drawImage(ink, x0 - 1, y0 - 1, x1 - x0 + 2, y1 - y0 + 2, (N - w) / 2, (N - h) / 2, w, h);
+  return c;
+}
+async function padRun() {
+  const pad = S.pad, m = S.model; if (!pad || !m) return;
+  if (pad.busy) { pad.again = true; return; }
+  pad.busy = true; pad.at = performance.now();
+  try {
+    const t0 = performance.now();
+    if (m.task === "classify") {
+      const input = padInput();
+      if (!input) { S.said = ""; stat(); return; }
+      const probs = await m.classify(input);
+      if (S.pad !== pad || S.model !== m) return;
+      const top = []; top.top = topk(probs);
+      const [cls, prob] = top.top[0] || [0, 0];
+      S.said = `${m.names[cls] ?? cls} ${prob.toFixed(2)}`;
+      if (!pad.last) render($("out"), pad.ink, top, m);
+    } else {
+      const raw = await m.detect(pad.ink);
+      if (S.pad !== pad || S.model !== m) return;
+      const all = m.boxes(raw, pad.n, pad.n, S.conf ?? m.conf);
+      const dets = all.filter((d) => !S.hidden.has(d.cls));
+      if (!pad.last) render($("out"), pad.ink, dets, m);
+      drawFound(all, m); S.count = dets.length;
+    }
+    S.ms = performance.now() - t0; $("save").disabled = false; stat();
+  } catch (e) { console.error(e); toast(t("err") + (e.message || e)); }
+  finally {
+    pad.busy = false;
+    if (pad.again && S.pad === pad) { pad.again = false; padRun(); }
+  }
+}
+
 let toastTimer;
 function toast(s) { const e = $("toast"); e.textContent = s; e.classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(() => e.classList.remove("on"), 2400); }
 
@@ -397,7 +505,7 @@ function applyLang() {
   document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = t(e.dataset.t); });
   if (S.live && S.live.cam) $("cam").textContent = t("camOff");
   if (S.list.length) drawHub();
-  drawMine();
+  drawMine(); syncDraw();
 }
 $("lang").addEventListener("click", () => { lang = lang === "ko" ? "en" : "ko"; try { localStorage.setItem("hub.lang", lang); } catch {} applyLang(); });
 $("src").addEventListener("click", (e) => {
@@ -406,12 +514,13 @@ $("src").addEventListener("click", (e) => {
   $("src").querySelectorAll(".db").forEach((x) => x.classList.toggle("on", x === b));
   $("hubBox").hidden = S.src !== "hub"; $("mineBox").hidden = S.src !== "mine";
   if (S.src === "hub") loadHub(); else loadMine();
+  syncDraw();
 });
 $("ds").addEventListener("change", () => {
   S.ds = $("ds").value; const d = dataset();
   if (!d.tasks.includes(S.task)) S.task = d.tasks[0];
   if (!d.variants.some((v) => v.task === S.task && v.imgsz === S.size)) S.size = 320;
-  S.int8 = false; drawHub(); loadHub();
+  S.int8 = false; drawHub(); loadHub(); syncDraw();
 });
 $("tasks").addEventListener("click", (e) => { const b = e.target.closest("[data-task]"); if (!b) return; S.task = b.dataset.task; S.int8 = false; drawHub(); loadHub(); });
 $("sizes").addEventListener("click", (e) => { const b = e.target.closest("[data-size]"); if (!b) return; S.size = Number(b.dataset.size); S.kind = b.dataset.model || "ed-s"; S.int8 = !!b.dataset.int8; drawHub(); loadHub(); });
@@ -425,10 +534,13 @@ for (const [zone, on] of [[$("mineDrop"), (fs) => addMine(fs)], [$("stage"), (fs
 $("pick").addEventListener("change", (e) => { const f = e.target.files[0]; if (f) openFile(f); e.target.value = ""; });
 $("cam").addEventListener("click", camera);
 $("flipCam").addEventListener("click", flipCamera);
+$("drawBtn").addEventListener("click", () => { if (S.pad) endPad(); else startPad(); });
+$("padClear").addEventListener("click", () => { if (!S.pad) return; clearInk(); showPad(); S.said = ""; S.count = 0; drawFound([], S.model || { names: {} }); stat(); });
+for (const [kind, on] of [["pointerdown", padDown], ["pointermove", padMove], ["pointerup", padUp], ["pointercancel", padUp]]) $("out").addEventListener(kind, on);
 let ct;
 $("conf").addEventListener("input", () => {
   S.conf = Number($("conf").value); $("confV").textContent = S.conf.toFixed(2);
-  clearTimeout(ct); ct = setTimeout(() => { if (!S.live && S.last && S.last.raw) finish(S.last); }, 60);
+  clearTimeout(ct); ct = setTimeout(() => { if (S.pad) padRun(); else if (!S.live && S.last && S.last.raw) finish(S.last); }, 60);
 });
 $("found").addEventListener("click", (e) => {
   const b = e.target.closest("[data-cls]"); if (!b) return; const k = Number(b.dataset.cls);

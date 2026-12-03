@@ -105,6 +105,13 @@ def preprocess(img: np.ndarray, imgsz: int) -> np.ndarray:
 # ---------------------------------------------------------------- results
 
 
+def urlparse_path(path: str) -> str:
+    """A picture's file path, or the path part of its web address."""
+    from urllib.parse import urlparse
+
+    return urlparse(path).path if "://" in str(path) else str(path)
+
+
 class ClsResult:
     """One picture's classification: ``probs`` over ``names``."""
 
@@ -157,6 +164,28 @@ class ClsResult:
             cv2.putText(img, text, (int(10 * scale), y), cv2.FONT_HERSHEY_SIMPLEX, 0.8 * scale,
                         (255, 255, 255), max(1, int(2 * scale)), cv2.LINE_AA)
         return img
+
+    def save(self, filename: str | Path | None = None) -> Path:
+        """Write the picture with its answer on it; returns the path written
+        (``<picture's name>.jpg`` by default), as a detector's result does."""
+        from .utils.imageio import imwrite
+
+        if filename is None:
+            stem = Path(urlparse_path(self.path)).stem if self.path else ""
+            filename = Path(f"{stem or 'image'}.jpg")
+        filename = Path(filename)
+        filename.parent.mkdir(parents=True, exist_ok=True)
+        imwrite(str(filename), self.plot())
+        return filename
+
+    def show(self, title: str | None = None) -> None:
+        """Open a window with the picture and its answer (until a key press)."""
+        import cv2
+
+        cv2.imshow(title or (Path(urlparse_path(self.path)).name if self.path else "easydetect"),
+                   self.plot())
+        cv2.waitKey(0)
+        cv2.destroyAllWindows()
 
     def __repr__(self) -> str:
         where = f" {Path(self.path).name}" if self.path else ""

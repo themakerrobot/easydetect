@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.8.5
 
 - `Classifier` reads a picture by its web address, as `Detector` does.
+- A classifier's result saves and shows itself (`save()`, `show()`), as a detector's does.
 
 ## 0.8.4
 

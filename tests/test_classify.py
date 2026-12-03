@@ -196,3 +196,15 @@ def test_a_picture_by_its_web_address(monkeypatch):
     monkeypatch.setattr(downloads, "read_url_bytes", lambda url, timeout=None: buf.tobytes())
     [(img, name)] = classify._read_sources("https://example.com/cat.png")
     assert img.shape == (32, 32, 3) and name == "https://example.com/cat.png"
+
+
+def test_a_result_saves_like_a_detectors(tmp_path, monkeypatch):
+    """ClsResult.save() writes the picture with its answer, named after it."""
+    from easydetect.classify import ClsResult
+
+    r = ClsResult(np.array([0.1, 0.9]), {0: "cat", 1: "dog"}, path="https://example.com/a/pet.png",
+                  orig_img=np.zeros((40, 60, 3), np.uint8))
+    out = r.save(tmp_path / "x" / "dog.jpg")
+    assert out.exists() and cv2.imread(str(out)).shape == (40, 60, 3)
+    monkeypatch.chdir(tmp_path)
+    assert r.save().name == "pet.jpg"

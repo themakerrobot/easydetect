@@ -85,7 +85,7 @@ jobs:
           mkdir -p mirror/pose
           cp "pose-run/$size/pose-$size.onnx" "mirror/pose/pose-$size.onnx"
           cat "pose-run/$size/eval.txt" 2>/dev/null || true
-          cp tools/hub_README.md mirror/README.md
+          cp tools/hub_README.md mirror/README.md && cp tools/hf_config.json mirror/config.json
           python - <<'PY'
           import os, shutil, tempfile, urllib.request
           import numpy as np
@@ -124,10 +124,10 @@ jobs:
         run: |
           pip install timm
           python tools/convert_sam.py --out mirror
-          cp tools/hub_README.md mirror/README.md
+          cp tools/hub_README.md mirror/README.md && cp tools/hf_config.json mirror/config.json
       - name: README only
         if: ${{ inputs.readme_only }}
-        run: mkdir -p mirror && cp tools/hub_README.md mirror/README.md
+        run: mkdir -p mirror && cp tools/hub_README.md mirror/README.md && cp tools/hf_config.json mirror/config.json
       - name: Check the IRs and ONNX files predict before uploading them
         if: ${{ !inputs.readme_only && env.POSE == '' }}
         run: |

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- A model file downloaded fresh from easydetect's Hugging Face repos also asks
+  for the repo's `config.json`, the file the Hub counts downloads by.
+  `EASYDETECT_NO_COUNT=1` turns it off.
+
 ## 0.8.1
 
 - `Classifier.train(on_epoch_end=...)` hears each epoch's row (loss, top-1,

@@ -73,7 +73,7 @@ jobs:
           Path("out/release/latest.json").write_text(json.dumps(latest, indent=2) + "\n")
           print(json.dumps(latest, indent=2))
           PY
-          cp tools/hub_README.md out/README.md
+          cp tools/hub_README.md out/README.md && cp tools/hf_config.json out/config.json
       - name: Upload to Hugging Face
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}

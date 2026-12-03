@@ -225,6 +225,27 @@ def read_url_bytes(url: str, timeout: float = _TIMEOUT) -> bytes:
         raise DownloadError(f"could not fetch {url}: {exc}") from exc
 
 
+#: what a fresh download counts as on Hugging Face: a request for the repo's
+#: config.json (the file the Hub counts downloads by, when a repo names no
+#: library it knows). Only for a model file from the repos above, once each;
+#: $EASYDETECT_NO_COUNT=1 turns it off.
+_COUNTED = (".onnx", ".xml", ".pt")
+
+
+def _count(url: str) -> None:
+    if os.environ.get("EASYDETECT_NO_COUNT") or not url.lower().split("?")[0].endswith(_COUNTED):
+        return
+    for base in (DEFAULT_ASSETS_URL, DEFAULT_HUB_URL):
+        if url.startswith(base + "/"):
+            request = urllib.request.Request(f"{base}/config.json", method="HEAD",
+                                             headers={"User-Agent": "easydetect"})
+            try:
+                urllib.request.urlopen(request, timeout=3).close()
+            except (urllib.error.URLError, OSError, ValueError):
+                pass                               # counting never stops a download
+            return
+
+
 def download(url: str, dest: Path, progress: bool = True) -> Path:
     """Download ``url`` to ``dest`` (atomically). Existing files are reused.
 
@@ -288,6 +309,7 @@ def download(url: str, dest: Path, progress: bool = True) -> Path:
         tmp.unlink(missing_ok=True)
         raise DownloadError(f"could not fetch {url}: {exc}") from exc
     os.replace(tmp, dest)
+    _count(url)
     return dest
 
 

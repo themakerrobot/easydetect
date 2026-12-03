@@ -888,7 +888,8 @@ def refresh_pages(repo: str, stage: Path, dry_run: bool) -> int:
         _fill_categories(index)
         ops = [CommitOperationAdd("index.json", json.dumps(index, ensure_ascii=False,
                                                            indent=2).encode()),
-               CommitOperationAdd("README.md", front_readme(index, repo).encode())]
+               CommitOperationAdd("README.md", front_readme(index, repo).encode()),
+               CommitOperationAdd("config.json", str(HERE / "hf_config.json"))]
         for dataset in _by_dataset(index):
             ops.append(CommitOperationAdd(f"{dataset}/README.md",
                                           dataset_readme(dataset, index).encode()))
@@ -1054,8 +1055,9 @@ def main() -> int:
         if args.dry_run:
             print(f"built {folder} (not uploaded)")
             return 0
+        shutil.copyfile(HERE / "hf_config.json", stage / "config.json")
         ops = [CommitOperationAdd(name, str(stage / name)) for name in
-               ("index.json", "README.md", f"{args.dataset}/README.md",
+               ("index.json", "README.md", "config.json", f"{args.dataset}/README.md",
                 *([f"{args.dataset}/thumb.jpg"] if own_thumb else []))]
         api.create_commit(args.repo, ops, commit_message=f"{key}: list and pages")
     print(f"https://huggingface.co/{args.repo}/tree/main/{key}")

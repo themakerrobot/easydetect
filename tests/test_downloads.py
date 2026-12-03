@@ -151,3 +151,29 @@ def test_a_file_that_does_not_match_the_linked_sha256_is_refused(tmp_path):
         assert not (tmp_path / "m.bin").exists()
     finally:
         server.shutdown()
+
+
+def test_a_fresh_model_download_is_counted(monkeypatch, tmp_path):
+    """A model file fetched from the package's repos asks for the repo's
+    config.json once (what Hugging Face counts); other files and other hosts do not."""
+    import urllib.request
+
+    from easydetect import downloads
+
+    asked = []
+
+    class _Done:
+        def close(self):
+            pass
+
+    monkeypatch.delenv("EASYDETECT_NO_COUNT", raising=False)
+    monkeypatch.setattr(urllib.request, "urlopen",
+                        lambda req, timeout=None: asked.append((req.get_method(), req.full_url))
+                        or _Done())
+    downloads._count(f"{downloads.DEFAULT_HUB_URL}/taco/ed-s-640/taco-ed-s-640.onnx")
+    downloads._count(f"{downloads.DEFAULT_ASSETS_URL}/ed-s/ed-s.bin")
+    downloads._count("https://example.com/m/x.onnx")
+    assert asked == [("HEAD", f"{downloads.DEFAULT_HUB_URL}/config.json")]
+    monkeypatch.setenv("EASYDETECT_NO_COUNT", "1")
+    downloads._count(f"{downloads.DEFAULT_ASSETS_URL}/ed-s/ed-s.xml")
+    assert len(asked) == 1

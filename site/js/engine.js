@@ -56,7 +56,16 @@ export async function fetchModel(url, onProgress = () => {}) {
   const bytes = new Uint8Array(done); let at = 0;
   for (const p of parts) { bytes.set(p, at); at += p.length; }
   if (cache) cache.put(url, new Response(bytes, { headers: { "content-type": "application/octet-stream" } })).catch(() => {});
+  countDownload(url);
   return bytes;
+}
+
+/** A fresh download, counted on Hugging Face: the Hub counts requests for a
+    repo's config.json (the repos name no library it knows). */
+export function countDownload(url) {
+  const at = url.indexOf("/resolve/main/");
+  if (url.startsWith("https://huggingface.co/") && at > 0)
+    fetch(url.slice(0, at) + "/resolve/main/config.json", { method: "HEAD" }).catch(() => {});
 }
 
 /** The ``metadata_props`` of an ONNX file (ModelProto field 14, each a key = 1,

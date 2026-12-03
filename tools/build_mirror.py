@@ -74,6 +74,7 @@ def main(argv: list[str] | None = None) -> int:
         build(size, out_root, args.imgsz, args.half, not args.no_onnx)
     # the repo's front page travels with the weights
     shutil.copyfile(Path(__file__).with_name("hub_README.md"), out_root / "README.md")
+    shutil.copyfile(Path(__file__).with_name("hf_config.json"), out_root / "config.json")
     print(f"\nmirror ready at {out_root}/ — upload it keeping these directory names:")
     print('  pip install -U "huggingface_hub[cli]" && hf auth login')
     print(f"  hf upload leeyunjai/easydetect {out_root} . --repo-type=model")

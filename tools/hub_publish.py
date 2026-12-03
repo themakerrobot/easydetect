@@ -281,12 +281,99 @@ def build(weights: Path, data: str, folder: Path, size: int, limit: int | None,
     }
 
 
+def cls_sample(model, names: list, val: list, out: Path, tries: int = 300) -> None:
+    """Four val pictures in a 2 x 2 grid, each with what ``model`` says of it:
+    different classes it gets right first, then more it gets right, then any;
+    each picture fills its cell (cut to its shape), a thin gap between them."""
+    import random
+
+    import cv2
+    import numpy as np
+
+    gap, bg = 4, (40, 40, 40)
+    cw, ch = (THUMB[0] - gap) // 2, (THUMB[1] - gap) // 2
+    picks: list = []
+    order = random.Random(0).sample(val, len(val))[:tries]
+    said = {}
+
+    def answer(path):
+        if path not in said:
+            said[path] = model(path)[0]
+        return said[path]
+
+    rules = (lambda r, c, seen: r.name == names[c] and c not in seen,
+             lambda r, c, seen: r.name == names[c],
+             lambda r, c, seen: True)
+    for rule in rules:
+        seen = {c for _, c, _ in picks}
+        for path, c in order:
+            if len(picks) == 4:
+                break
+            if any(path == p for p, _, _ in picks):
+                continue
+            r = answer(path)
+            if rule(r, c, seen):
+                picks.append((path, c, r))
+                seen.add(c)
+        if len(picks) == 4:
+            break
+    sheet = np.full((THUMB[1], THUMB[0], 3), bg, np.uint8)
+    for i, (_, _, r) in enumerate(picks):
+        img = r.orig_img
+        h, w = img.shape[:2]
+        k = max(cw / w, ch / h)                      # cover the cell, cut the rest
+        img = cv2.resize(img, (max(cw, round(w * k)), max(ch, round(h * k))),
+                         interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_LINEAR)
+        y0, x0 = (img.shape[0] - ch) // 2, (img.shape[1] - cw) // 2
+        tile = np.ascontiguousarray(img[y0:y0 + ch, x0:x0 + cw])
+        text = f"{r.name} {r.top1conf:.2f}"
+        cv2.putText(tile, text, (6, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 4, cv2.LINE_AA)
+        cv2.putText(tile, text, (6, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1,
+                    cv2.LINE_AA)
+        y, x = (i // 2) * (ch + gap), (i % 2) * (cw + gap)
+        sheet[y:y + ch, x:x + cw] = tile
+    out.parent.mkdir(parents=True, exist_ok=True)
+    cv2.imwrite(str(out), sheet, [cv2.IMWRITE_JPEG_QUALITY, 85])
+
+
+def refresh_cls_samples(repo: str, stage: Path, hub_root: str, dry_run: bool) -> int:
+    """Every classifier's sample.jpg drawn again by cls_sample() from its val
+    pictures (``<hub_root>/<dataset>-cls``, or ``<hub_root>/<dataset>/cls`` for a
+    classification set), with the model on the hub; one commit."""
+    from huggingface_hub import CommitOperationAdd, HfApi, hf_hub_download
+
+    from easydetect import Classifier, downloads
+    from easydetect.classify import scan_folder
+
+    index = json.loads(Path(hf_hub_download(repo, "index.json", force_download=True)).read_text())
+    root = Path(hub_root).expanduser()
+    ops = []
+    for key, m in sorted(index.items()):
+        if m.get("task") != "classify":
+            continue
+        dataset = key.split("/", 1)[0]
+        data = next((d for d in (root / f"{dataset}-cls", root / dataset / "cls")
+                     if (d / ".ready").exists()), None)
+        if data is None:
+            print(f"{key}: no val pictures under {root}; kept as it is", flush=True)
+            continue
+        model = Classifier(downloads.download_hub(f"hub:{key}"), backend="onnxruntime",
+                           device=GPU, verbose=False)
+        names, splits = scan_folder(data)
+        out = stage / key / "sample.jpg"
+        cls_sample(model, names, splits["val"], out)
+        ops.append(CommitOperationAdd(f"{key}/sample.jpg", str(out)))
+        print(f"{key}: sample drawn again", flush=True)
+    if ops and not dry_run:
+        HfApi().create_commit(repo, ops, commit_message=f"{len(ops)} classifier samples, 2 x 2")
+    print(f"{len(ops)} samples" + (" (dry run)" if dry_run else ""))
+    return 0
+
+
 def build_cls(weights: Path, data: str, folder: Path) -> dict:
     """A classifier's files in ``folder``: its checkpoint, ONNX, 8-bit ONNX
     (calibrated on ``data``) and OpenVINO IR, scored top-1 on ``data``'s val
     folders, and a sample of four val pictures with what it says of each."""
-    import cv2
-    import numpy as np
     import torch
 
     from easydetect import Classifier
@@ -315,30 +402,7 @@ def build_cls(weights: Path, data: str, folder: Path) -> dict:
                       verbose=False)
     scores, scores8 = onnx.val(data), int8.val(data)
     names, splits = scan_folder(data)
-    # the sample: four val pictures of different classes, each with its answer
-    rng, seen, tiles = __import__("random").Random(0), set(), []
-    for path, c in rng.sample(splits["val"], len(splits["val"])):
-        if c in seen:
-            continue
-        r = onnx(path)[0]
-        if r.name != names[c]:
-            continue
-        seen.add(c)
-        tile = cv2.resize(r.orig_img, (THUMB[0] // 2, THUMB[1] // 2),
-                          interpolation=cv2.INTER_AREA)
-        text = f"{r.name} {r.top1conf:.2f}"
-        cv2.putText(tile, text, (6, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 0), 4,
-                    cv2.LINE_AA)
-        cv2.putText(tile, text, (6, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1,
-                    cv2.LINE_AA)
-        tiles.append(tile)
-        if len(tiles) == 4:
-            break
-    while len(tiles) < 4:
-        tiles.append(np.zeros_like(tiles[0]) if tiles else
-                     np.zeros((THUMB[1] // 2, THUMB[0] // 2, 3), np.uint8))
-    sample = np.vstack([np.hstack(tiles[:2]), np.hstack(tiles[2:])])
-    cv2.imwrite(str(folder / "sample.jpg"), sample, [cv2.IMWRITE_JPEG_QUALITY, 85])
+    cls_sample(onnx, names, splits["val"], folder / "sample.jpg")
     files.append("sample.jpg")
     return {
         "model": f"ed-{ckpt.get('size', 's')}", "imgsz": int(ckpt.get("imgsz", 224)),
@@ -959,10 +1023,15 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true", help="build, do not upload")
     parser.add_argument("--beat", help="publish only if it scores above this model of the same "
                         "dataset in the repo (e.g. ed-s-640 for an ed-l)")
+    parser.add_argument("--refresh-cls-samples", action="store_true",
+                        help="draw every classifier's sample.jpg again (needs its val pictures)")
     parser.add_argument("--remove-unbeaten", action="store_true",
                         help="take down the ed-l models that do not score above ed-s")
     args = parser.parse_args()
     sys.stdout.reconfigure(line_buffering=True)
+    if args.refresh_cls_samples:
+        return refresh_cls_samples(args.repo, Path(args.stage).expanduser(), args.hub_root,
+                                   args.dry_run)
     if args.remove_unbeaten:
         return remove_unbeaten(args.repo, Path(args.stage).expanduser(), args.dry_run)
     if args.refresh_samples:

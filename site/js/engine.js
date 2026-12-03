@@ -467,7 +467,7 @@ export function render(c, src, dets, model) {
   if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
   const g = c.getContext("2d", { willReadFrequently: model.task === "segment" });
   g.drawImage(src, 0, 0);
-  if (model.task === "classify") { drawTop(g, w, h, dets.top || [], model); return; }
+  if (model.task === "classify") { drawTop(g, w, h, dets.top || [], model, dets.scale); return; }
   if (model.task === "segment") {
     const img = g.getImageData(0, 0, w, h);
     paintMasks(img, dets, colour);
@@ -516,8 +516,8 @@ export function render(c, src, dets, model) {
 
 
 /** A classifier's likeliest classes, top left: a bar for each. */
-function drawTop(g, w, h, top, model) {
-  const fs = Math.max(Math.round((w + h) / 2 * 0.03), 14), pad = fs * 0.5;
+function drawTop(g, w, h, top, model, scale = 0.03) {
+  const fs = Math.max(Math.round((w + h) / 2 * scale), 14), pad = fs * 0.5;
   g.font = `600 ${fs}px 'Pretendard Variable', Pretendard, sans-serif`; g.textBaseline = "top";
   const rows = top.map(([cls, p]) => [`${model.names[cls] ?? cls} ${p.toFixed(2)}`, p, cls]);
   const bw = Math.min(w - 2 * pad, Math.max(...rows.map(([s]) => g.measureText(s).width), fs * 6) + 2 * pad);

@@ -390,9 +390,11 @@ async function flipCamera() {
 
 /* datasets drawn by hand: "light" lines on black (MNIST's way), "dark" on white */
 const DRAW = { quickdraw: "dark", mnist: "light", kmnist: "light", "rf100-number-ops": "dark" };
-/* the pad is the model's own input size (224 for a classifier, 320 or 640 for a
-   detector), lines in proportion; before a model is loaded, 320 */
-const padSize = () => S.model?.size || 320;
+/* the pad is drawn at 640 px so it looks sharp; the model reads it at its own
+   input size (224 for a classifier, 320 or 640 for a detector), scaled down
+   smoothly, the way its training pictures were */
+const PAD = 640;
+const padSize = () => PAD;
 function drawable() { return S.src === "hub" ? !!DRAW[S.ds] : S.model?.task === "classify"; }
 function syncDraw() {
   const on = drawable() && (!S.model || ["classify", "detect"].includes(S.model.task));
@@ -456,7 +458,7 @@ function padInput() {
     if (light ? v > 128 : v < 128) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   }
   if (x1 < 0) return null;
-  const N = P, side = Math.max(x1 - x0, y1 - y0) + 2, k = (light ? 0.72 : 0.9) * N / side;
+  const N = S.model?.size || 224, side = Math.max(x1 - x0, y1 - y0) + 2, k = (light ? 0.72 : 0.9) * N / side;
   const c = Object.assign(document.createElement("canvas"), { width: N, height: N }); const g = c.getContext("2d");
   g.fillStyle = light ? "#000" : "#fff"; g.fillRect(0, 0, N, N); g.imageSmoothingQuality = "high";
   const w = (x1 - x0 + 2) * k, h = (y1 - y0 + 2) * k;
@@ -474,7 +476,7 @@ async function padRun() {
       if (!input) { S.said = ""; stat(); return; }
       const probs = await m.classify(input);
       if (S.pad !== pad || S.model !== m) return;
-      const top = []; top.top = topk(probs);
+      const top = []; top.top = topk(probs); top.scale = 0.05;       // the pad is seen whole: larger names
       const [cls, prob] = top.top[0] || [0, 0];
       S.said = `${m.names[cls] ?? cls} ${prob.toFixed(2)}`;
       if (!pad.last) render($("out"), pad.ink, top, m);

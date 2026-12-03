@@ -296,8 +296,8 @@ DATASETS = {
         "citation": "J. Jongejan, H. Rowley, T. Kawashima, J. Kim, N. Fox-Gieg. The Quick, "
                     "Draw! A.I. Experiment. quickdraw.withgoogle.com, 2016.",
         "note": "A classification set (345 things drawn in 20 seconds, as 28 x 28 pictures): "
-                "a classifier only. It keeps the first 2,200 drawings of each, the last 200 "
-                "of them to score it.",
+                "a classifier only. It keeps the first 30,200 drawings of each; drawings "
+                "2,001 to 2,200 of each score it.",
     },
     "textocr": {
         "title": "TextOCR (words in pictures)",

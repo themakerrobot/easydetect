@@ -90,8 +90,11 @@ RPS = ("https://storage.googleapis.com/download.tensorflow.org/data/rps.zip",
 QUICKDRAW = "https://storage.googleapis.com/quickdraw_dataset/full/numpy_bitmap/"
 QUICKDRAW_NAMES = ("https://raw.githubusercontent.com/googlecreativelab/quickdraw-dataset/"
                    "master/categories.txt")
-#: drawings a Quick, Draw! class keeps (train, val): the first ones in its file
-QUICKDRAW_PER_CLASS = (2000, 200)
+#: drawings a Quick, Draw! class keeps (train, val): the first ones in its file,
+#: the val ones right after the first 2,000 (the same val as the first round,
+#: which trained on 2,000), the train ones around them
+QUICKDRAW_PER_CLASS = (30000, 200)
+QUICKDRAW_VAL_AT = 2000
 #: of a set with no split of its own, the share held out to score (by file name)
 VAL_SHARE = 0.2
 
@@ -442,10 +445,11 @@ def _quickdraw_class(job: tuple[str, Path]) -> int:
     hlen = struct.unpack("<H", head[8:10])[0]
     shape = ast.literal_eval(head[10:10 + hlen].decode("latin1"))["shape"]
     rows = min(shape[0], train + val)
+    lo, hi = QUICKDRAW_VAL_AT, QUICKDRAW_VAL_AT + val
     data = fetch(10 + hlen, 10 + hlen + rows * 784 - 1)
     pics = 255 - np.frombuffer(data, np.uint8)[: rows * 784].reshape(rows, 28, 28)
     for i, pic in enumerate(pics):            # black lines on white, as drawn on paper
-        split = "train" if i < min(train, rows - val // 2) else "val"
+        split = "val" if lo <= i < hi else "train"
         dest = out / split / folder_name(name) / f"{i:05d}.png"
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(cv2.imencode(".png", pic)[1].tobytes())

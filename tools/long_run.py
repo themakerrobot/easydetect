@@ -945,7 +945,7 @@ def step_hub_cls(root: Path, args, key: str) -> None:
     run = root / "hub" / f"{key}-cls"
     if not (run / "finished").exists():
         pictures = len(scan_folder(data)[1]["train"])
-        epochs = 10 if pictures > 20000 else 40
+        epochs = 5 if pictures > 5_000_000 else 10 if pictures > 20000 else 40
         Classifier("ed-s").train(data, epochs=epochs, imgsz=224, batch=128, patience=8,
                                  project=run.parent, name=run.name, workers=args.workers,
                                  fliplr=0.0 if key in NO_FLIP else 0.5,

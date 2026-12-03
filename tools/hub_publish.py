@@ -376,6 +376,11 @@ def _by_dataset(index: dict) -> dict:
 
 
 HEADER = "| | dataset | classes | 320&nbsp;px (8&#8209;bit) | 640&nbsp;px | licence |"
+#: the front page's gallery, in this order (those on the hub)
+SHOWCASE = ("coco", "ap10k", "oxford-pets", "rf100-aquarium-qlnqy", "rf100-chess-pieces-mjzgj",
+            "gwhd", "rf100-poker-cards-cxcvz", "d-fire", "swinepose", "everwatch",
+            "rf100vl-recode-waste", "rf100-uno-deck")
+SITE = "https://themakerrobot.github.io/easydetect/"
 
 
 def short_title(title: str) -> str:
@@ -462,27 +467,69 @@ def front_readme(index: dict, repo: str = REPO) -> str:
     # a model is a dataset's detector, mask or keypoint model, its sizes counted once
     datasets = len(_by_dataset(index))
     models = len({(k.split("/", 1)[0], m.get("task", "detect")) for k, m in index.items()})
+    by_task = {}
+    for k, m in index.items():
+        by_task.setdefault(m.get("task", "detect"), set()).add(k.split("/", 1)[0])
+    words = {"detect": "detectors (boxes)", "segment": "with masks", "pose": "with keypoints",
+             "classify": "classifiers"}
+    per_task = ", ".join(f"{len(by_task[t])} {words[t]}" for t in TASKS if t in by_task)
+    shown = [d for d in SHOWCASE if any(k.startswith(f"{d}/") for k in index)]
+    gallery = []
+    if shown:
+        titles = {d: short_title(next(iter(_by_dataset(index)[d].values()))["title"])
+                  for d in shown}
+        gallery = ["<table>"]
+        for i in range(0, len(shown), 4):
+            gallery.append("<tr>" + "".join(
+                f"<td align=\"center\"><a href=\"{d}/\"><img src=\"https://huggingface.co/"
+                f"{repo}/resolve/main/{d}/thumb.jpg\" width=\"200\"></a><br>"
+                f"<sub>{titles[d]} · {' · '.join(task_of(index, d))}</sub></td>"
+                for d in shown[i:i + 4]) + "</tr>")
+        gallery.append("</table>")
     return "\n".join([
         # each model follows its dataset's terms: not one licence for the repository
         "---", "license: other", "license_name: dataset-terms",
         f"license_link: https://huggingface.co/{repo}#licence", "library_name: easydetect",
         "pipeline_tag: object-detection", "tags:", "  - object-detection", "  - detr",
+        "  - image-classification", "  - image-segmentation", "  - keypoint-detection",
         "  - onnx", "  - openvino", "  - int8", "  - raspberry-pi", "  - edge", "---", "",
+        "<div align=\"center\">", "",
         "# easydetect hub", "",
-        f"**Ready-to-run object detectors for {datasets} public datasets. No PyTorch, no GPU:**",
-        "**`pip install easydetect` and point it at a file.**", "",
-        f"- **{models} models across {datasets} datasets, one download each:** "
+        f"### {models} ready-to-run vision models for {datasets} public datasets", "",
+        "**Find objects, outline them, place keypoints, name what a picture shows: "
+        "on a laptop CPU,**  ",
+        "**an Intel NPU or a Raspberry Pi. No PyTorch, no GPU, one file.**", "",
+        f"[**Browse and try them in your browser**]({SITE}) · "
+        "[PyPI](https://pypi.org/project/easydetect/) · "
+        "[GitHub](https://github.com/themakerrobot/easydetect) · "
+        "[Train your own: easydetect lab](https://themakerrobot.github.io/easydetect-lab/)", "",
+        *gallery, "",
+        "</div>", "",
+        "## Why easydetect hub", "",
+        "- **One file, nothing to set up.** Every model is a single `.onnx` with its class names",
+        "  and threshold inside: `Detector(\"taco-ed-l-640.onnx\")(\"photo.jpg\")`. "
+        "`pip install easydetect`",
+        "  brings ONNX Runtime and OpenVINO; only fine-tuning needs PyTorch.",
+        "- **Fast on the computer you already have.** ed-s, a 10M-parameter real-time DETR",
+        "  with no NMS to tune: 26 ms a picture at 640 px on an Intel CPU, 38 ms on",
+        "  its NPU (OpenVINO), 318 ms on a Raspberry Pi 4B at 320 px in 8 bits.",
+        f"- **Four tasks.** {per_task}.",
+        "- **The size you need.** 320 px with an 8-bit file for small devices, 640 px for",
+        "  accuracy, and ed-l 640 for a GPU where it scores higher than ed-s.",
+        f"- **{datasets} datasets, {len(order)} kinds of work:** "
         f"{', '.join(c.lower() for c in order)}.",
-        "- **Runs anywhere.** ONNX Runtime on any CPU (Windows, macOS, Linux, Raspberry Pi);",
-        "  OpenVINO on an Intel CPU, GPU or NPU.",
-        "- **Small and fast.** ed-s (10M parameters), a real-time DETR: no NMS to tune.",
-        "  320 px for small devices, with an 8-bit file for a Raspberry Pi; 640 px for accuracy.",
-        "- **Built on ed-s (Apache-2.0).** Each model here is ed-s trained on a public dataset",
-        "  and follows that dataset's terms (in the table and on its page): keep the credit,",
-        "  and check them before commercial use.",
-        "- **Your own data next.** Every model comes with the checkpoint to fine-tune from.", "",
+        "- **Scores you can trust.** Each model is scored on its dataset's own validation "
+        "pictures,",
+        "  COCO's way, the 8-bit file too; the numbers are in the tables below and on its page.",
+        "- **Your own data next.** Every folder has the checkpoint to fine-tune from, and",
+        "  [easydetect lab](https://github.com/themakerrobot/easydetect-lab) trains on your own "
+        "pictures",
+        "  in the browser, offline too.",
+        "- **Clear terms.** The base, ed-s, is Apache-2.0; each model follows its dataset's terms,",
+        "  shown in the table and on its page: keep the credit, and check them before commercial "
+        "use.", "",
         "## Quick start (no PyTorch)", "",
-        "```bash", "pip install -U easydetect        # 0.7.17 or later", "```", "",
+        "```bash", "pip install -U easydetect        # 0.8.0 or later", "```", "",
         f"Download a model's folder (its page, or `hf download {repo} --include "
         f"'{example}/*' --local-dir hub`), then:", "",
         "```python", "from easydetect import Detector", "",
@@ -520,8 +567,8 @@ def front_readme(index: dict, repo: str = REPO) -> str:
         "[easydetect lab](https://github.com/themakerrobot/easydetect-lab), in the browser:",
         "upload pictures, a video or a zip; draw boxes (or let it label them); train (about",
         "15 minutes on a laptop CPU for a class); export to ONNX or OpenVINO. It works",
-        "without the internet ([offline bundle for Windows](https://github.com/themakerrobot/"
-        "easydetect-lab/releases/latest)). A model trained on your",
+        "without the internet ([offline bundle for Windows](https://huggingface.co/leeyunjai/"
+        "easydetect/tree/main/release)). A model trained on your",
         "own pictures is yours to use, products included; a model from here can be its",
         "starting point (upload its `.pt`).",
         "",

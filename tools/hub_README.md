@@ -5,20 +5,57 @@ pipeline_tag: object-detection
 tags:
   - object-detection
   - detr
+  - image-classification
+  - image-segmentation
+  - keypoint-detection
+  - onnx
   - openvino
   - npu
+  - raspberry-pi
   - coco
 ---
 
-# easydetect weights — ed for `pip install easydetect`
+<div align="center">
 
-Real-time object detectors, ready to run: **ONNX** for ONNX Runtime on any CPU,
-**OpenVINO IR** for an Intel CPU, GPU or NPU, and the **PyTorch checkpoint** to
-fine-tune from. These
-are the files the [easydetect](https://github.com/themakerrobot/easydetect)
-package downloads on first use — you never have to fetch them by hand.
+# easydetect
 
-Apache-2.0 end to end: the code, the COCO weights, and the models fine-tuned here.
+### Real-time object detection you can ship: Apache-2.0, fast on a plain CPU
+
+**`pip install easydetect`, three lines to detect, train and export.**  
+**OpenVINO or ONNX Runtime on an Intel CPU, GPU or NPU, or a Raspberry Pi. No PyTorch to run it.**
+
+[**Website**](https://themakerrobot.github.io/easydetect/) ·
+[GitHub](https://github.com/themakerrobot/easydetect) ·
+[PyPI](https://pypi.org/project/easydetect/) ·
+[easydetect hub: ready models for 200+ datasets](https://huggingface.co/leeyunjai/easydetect-hub) ·
+[easydetect lab: train your own](https://themakerrobot.github.io/easydetect-lab/)
+
+![detections on a street scene](https://raw.githubusercontent.com/themakerrobot/easydetect/main/docs/assets/demo.jpg)
+
+</div>
+
+## Why easydetect
+
+- **Free for products.** Apache-2.0 code and COCO weights: nothing to open-source, no
+  licence to buy.
+- **Accurate for its size.** ed-s scores 0.485 COCO mAP50-95 with 10M parameters, and
+  predicts its boxes end to end: no NMS to tune.
+- **Fast without a GPU.** ed-s at 640 px, whole pipeline: 26 ms on an Intel CPU, 38 ms
+  on its NPU with the CPU left free. ed-s at 320 px in 8 bits: 318 ms on a Raspberry Pi 4B.
+- **Light to install.** `pip install easydetect` brings numpy, OpenCV, OpenVINO and ONNX
+  Runtime. PyTorch only when you train.
+- **More than boxes.** Masks (MobileSAM), 17 body keypoints, and image classification on
+  the same backbone.
+- **Ready models.** [easydetect hub](https://huggingface.co/leeyunjai/easydetect-hub) has
+  detectors, mask, keypoint and classification models for 200+ public datasets: fish,
+  cards, wheat, waste, blood cells, circuit boards and more, one file each.
+- **Train without code.** [easydetect lab](https://github.com/themakerrobot/easydetect-lab)
+  labels, trains and tests in the browser, offline too: made for classrooms.
+
+These are the files the package downloads on first use: you never have to fetch them
+by hand.
+
+## Quick start
 
 ```bash
 pip install easydetect          # OpenVINO and ONNX Runtime, no PyTorch
@@ -35,57 +72,66 @@ for r in model.predict(0, stream=True, show=True):   # webcam; q or Esc quits
     pass
 ```
 
-No NMS step to tune: ed predicts its set of boxes end to end; the package
-drops the rare second box on one object (IoU > 0.7) and handles resize, decode
-and drawing.
+```python
+Detector("ed-s", device="NPU")             # an Intel NPU (Core Ultra)
+Detector("ed-s", task="segment")           # outlines, with MobileSAM
+Detector("ed-s", task="pose")              # 17 body keypoints
+```
 
-## COCO models — 80 classes
+The package handles resize, decode and drawing, and drops the rare second box on one
+object (IoU > 0.7).
+
+## COCO models: 80 classes
 
 | folder | backbone | decoder | params | COCO mAP50-95 |
 | --- | --- | --- | --- | --- |
-| [`ed-n`](./ed-n) | HGNetv2-B0 | 3 layers | 4M | 42.8 |
-| [`ed-s`](./ed-s) | HGNetv2-B0 | 3 layers | 10M | 48.5 |
-| [`ed-m`](./ed-m) | HGNetv2-B2 | 4 layers | 19M | 52.3 |
-| [`ed-l`](./ed-l) | HGNetv2-B4 | 6 layers | 31M | 54.0 |
-| [`ed-x`](./ed-x) | HGNetv2-B5 | 6 layers | 62M | 55.8 |
+| [`ed-n`](./ed-n) | HGNetv2-B0 | 3 layers | 4M | 0.428 |
+| [`ed-s`](./ed-s) | HGNetv2-B0 | 3 layers | 10M | 0.485 |
+| [`ed-m`](./ed-m) | HGNetv2-B2 | 4 layers | 19M | 0.523 |
+| [`ed-l`](./ed-l) | HGNetv2-B4 | 6 layers | 31M | 0.540 |
+| [`ed-x`](./ed-x) | HGNetv2-B5 | 6 layers | 62M | 0.558 |
+
+COCO val2017 at 640 px, as the D-FINE authors report it.
 
 Every folder holds the same files:
 
 | file | what it is |
 | --- | --- |
-| `<name>.xml` + `<name>.bin` | OpenVINO IR — what `Detector("<name>")` runs on OpenVINO |
-| `<name>.onnx` | the same network for ONNX Runtime — the light install, e.g. a Raspberry Pi |
-| `<name>.pt` | PyTorch checkpoint — the starting point for `model.train(...)` |
+| `<name>.xml` + `<name>.bin` | OpenVINO IR: what `Detector("<name>")` runs on OpenVINO |
+| `<name>.onnx` | the same network for ONNX Runtime: the light install, e.g. a Raspberry Pi |
+| `<name>.pt` | PyTorch checkpoint: the starting point for `model.train(...)` |
 | `labels.txt` | class names, one per line |
 
-`ed-s` at 640 × 640 on a Core Ultra 5 250K Plus, whole pipeline:
+## Speed
 
-| device | latency |
-| --- | --- |
-| `CPU` | 36 ms (28 FPS) |
-| `NPU` | 38 ms (26 FPS) — the CPU stays free |
+At 640 px, whole pipeline, Core Ultra 5 250K Plus, OpenVINO 2026.4:
+
+| `device=` | ed-s | ed-l |
+| --- | --- | --- |
+| `"CPU"` | 26 ms | 76 ms |
+| `"NPU"` | 38 ms, and the CPU stays free | 74 ms |
+| `"GPU"` (an RTX 5090 through OpenCL) | 14 ms | 40 ms |
 
 More in [performance](https://github.com/themakerrobot/easydetect/blob/main/docs/performance.md).
 
-## Fine-tuned models — [`models/`](./models)
+## Ready models: easydetect hub
 
-Detectors trained on one job, each with its own README: classes, scores, the data
-it learned from, and how it was trained.
+<table>
+<tr>
+<td align="center"><a href="https://huggingface.co/leeyunjai/easydetect-hub/tree/main/ap10k"><img src="https://huggingface.co/leeyunjai/easydetect-hub/resolve/main/ap10k/thumb.jpg" width="200"></a><br><sub>animals, with keypoints</sub></td>
+<td align="center"><a href="https://huggingface.co/leeyunjai/easydetect-hub/tree/main/rf100-aquarium-qlnqy"><img src="https://huggingface.co/leeyunjai/easydetect-hub/resolve/main/rf100-aquarium-qlnqy/thumb.jpg" width="200"></a><br><sub>aquarium</sub></td>
+<td align="center"><a href="https://huggingface.co/leeyunjai/easydetect-hub/tree/main/rf100-chess-pieces-mjzgj"><img src="https://huggingface.co/leeyunjai/easydetect-hub/resolve/main/rf100-chess-pieces-mjzgj/thumb.jpg" width="200"></a><br><sub>chess pieces</sub></td>
+<td align="center"><a href="https://huggingface.co/leeyunjai/easydetect-hub/tree/main/gwhd"><img src="https://huggingface.co/leeyunjai/easydetect-hub/resolve/main/gwhd/thumb.jpg" width="200"></a><br><sub>wheat heads</sub></td>
+</tr>
+</table>
 
-| folder | finds | base | val mAP50-95 |
-| --- | --- | --- | --- |
-
-<!-- add a row per model folder; its README.md already has the numbers -->
-
-Use one with `huggingface_hub`:
+[easydetect hub](https://huggingface.co/leeyunjai/easydetect-hub) has models trained on
+200+ public datasets, each a single file with its class names inside, scored on its
+dataset's own validation pictures.
+[Browse and try them in your browser](https://themakerrobot.github.io/easydetect/).
 
 ```python
-from huggingface_hub import snapshot_download
-from easydetect import Detector
-
-root = snapshot_download("leeyunjai/easydetect", allow_patterns="models/<name>/*")
-model = Detector(f"{root}/models/<name>/best.xml", device="AUTO")   # CPU · GPU · NPU
-model.predict("photo.jpg", save=True)
+model = Detector("hub:taco/ed-l-640")      # waste, downloaded once
 ```
 
 ## Train your own
@@ -95,20 +141,25 @@ pip install "easydetect[train]"
 ```
 
 ```python
-from easydetect import Detector
+from easydetect import Classifier, Detector
 
 model = Detector("ed-s")                        # starts from the COCO weights above
 model.train(data="data.yaml", epochs=50, imgsz=640)
-model.export(format="openvino")                    # best.xml + best.bin + labels.txt
+model.export(format="openvino")                 # best.xml + best.bin + labels.txt
+
+clf = Classifier("ed-s")                        # ed-s's backbone; one folder a class
+clf.train(data="photos/")
 ```
 
-`data.yaml` is the common images/ + labels/ layout — a Roboflow export works as
-it is. Or do it all in a browser: the
-[easydetect lab](https://github.com/themakerrobot/easydetect-lab) collects
-and labels images, trains, shows the numbers, and writes the upload folder for
-`models/` with its README filled in from the run.
+`data.yaml` is the common images/ + labels/ layout: a Roboflow export works as it is.
 
-## easydetect lab for Windows, offline — [`release/`](./release)
+Or do it all in a browser with [easydetect lab](https://github.com/themakerrobot/easydetect-lab):
+collect pictures (a webcam too), draw boxes or let it label them, train, see the scores
+and export, without writing code.
+
+![easydetect lab](https://raw.githubusercontent.com/themakerrobot/easydetect-lab/main/docs/lab-en.jpg)
+
+## easydetect lab for Windows, offline: [`release/`](./release)
 
 The lab as one zip for a classroom laptop with no internet: unzip it and
 double-click `start-lab-offline.bat`. Python, PyTorch and the weights are inside.
@@ -125,15 +176,13 @@ names the newest version. The same zips are on the
 ## Layout
 
 ```
-ed-n/   ed-n.xml  ed-n.bin  ed-n.pt  ed-n-320.pt  labels.txt
+ed-n/   ed-n.xml  ed-n.bin  ed-n.onnx  ed-n.pt  ed-n-320.pt  labels.txt
 ed-s/   …         ed-s-320.pt
 ed-m/   …
 ed-l/   …
 ed-x/   …
 mobile_sam/  encoder.onnx  decoder.onnx  LICENSE    the segmenter (task="segment")
 pose/        pose-s.onnx  pose-m.onnx  pose-l.onnx the keypoint models (task="pose")
-models/
-  <name>/   best.xml  best.bin  labels.txt  README.md
 release/     easydetect-lab-<version>-offline-win64*.zip (+ .sha256)  latest.json
 ```
 
@@ -163,8 +212,8 @@ same layout and point `$EASYDETECT_ASSETS_URL` at it.
   released under Apache-2.0 at [Peterande/D-FINE](https://github.com/Peterande/D-FINE),
   converted unchanged. Only the COCO-trained checkpoints are used. COCO
   annotations are CC BY 4.0.
-* The package and the fine-tuned models are Apache-2.0. Each model's README says
-  where its training images came from; those images keep their own license.
+* The package is Apache-2.0. The models on easydetect hub follow their datasets'
+  terms, shown on each one's page.
 
 ```bibtex
 @misc{peng2024dfine,

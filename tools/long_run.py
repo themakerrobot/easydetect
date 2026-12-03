@@ -316,7 +316,7 @@ HUB_L = ["coco", "construction-ppe", "taco", "pped", "gwhd", "loco", "boxes-on-b
          "rf100-coins-1apki", "rf100-uno-deck", "rf100-brain-tumor-m2pbp", "ap10k", "ena24",
          "rf100-paper-parts", "fashionpedia", "rf100-fish-market-ggjso", "everwatch",
          "noaa-psnf", "armbench", "publaynet", "island-conservation", "caltech-camera-traps",
-         "fathomnet", "doclaynet", "channel-islands"]
+         "fathomnet", "doclaynet"]
 HUB_LARGE = [(f"hubl-{_k}-640", ["hub", _k, "640", "l"], [f"hub-{_k}-640"]) for _k in HUB_L]
 
 
@@ -1350,11 +1350,17 @@ def main():
                      if not any(wanted(s[0], [o]) for s in known_steps()))
     if unknown:
         raise SystemExit(f"no such step: {', '.join(unknown)}")
-    if any(name.startswith("hub-") for name, _, _ in steps):
-        # the datasets ahead are downloaded while the GPU trains on this one
+    # the datasets the steps still to run need, downloaded while the GPU trains
+    # on another; only those (a dataset taken off the disk on purpose stays off)
+    from hub_data import ORDER as HUB_DATA
+    wanted_data = {what[1] for name, what, _ in steps
+                   if what[0] in ("hub", "hub-cls") and len(what) > 1
+                   and not (state / f"{name}.done").exists()}
+    ahead = [k for k in HUB_DATA if k in wanted_data]
+    if ahead:
         prefetch_log = root / "logs" / "hub-prefetch.log"
         prefetch_log.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.Popen([PY, "-u", str(HERE / "hub_data.py"), "--all", "--prefetch",
+        subprocess.Popen([PY, "-u", str(HERE / "hub_data.py"), *ahead, "--prefetch",
                           "--root", args.hub_root, "--coco", args.coco],
                          stdout=prefetch_log.open("a"), stderr=subprocess.STDOUT,
                          start_new_session=True)

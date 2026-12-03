@@ -500,7 +500,11 @@ def front_readme(index: dict, repo: str = REPO) -> str:
         f"license_link: https://huggingface.co/{repo}#licence", "library_name: easydetect",
         "pipeline_tag: object-detection", "tags:", "  - object-detection", "  - detr",
         "  - image-classification", "  - image-segmentation", "  - keypoint-detection",
-        "  - onnx", "  - openvino", "  - int8", "  - raspberry-pi", "  - edge", "---", "",
+        "  - onnx", "  - openvino", "  - int8", "  - raspberry-pi", "  - edge",
+        "widget:",
+        "  - src: https://huggingface.co/datasets/mishig/sample_images/resolve/main/savanna.jpg",
+        "    example_title: Savanna",
+        "easydetect:", "  model: hub:coco/ed-s-640", "---", "",
         "<div align=\"center\">", "",
         "# easydetect hub", "",
         f"### {models} ready-to-run vision models for {datasets} public datasets", "",
@@ -889,7 +893,7 @@ def refresh_pages(repo: str, stage: Path, dry_run: bool) -> int:
         ops = [CommitOperationAdd("index.json", json.dumps(index, ensure_ascii=False,
                                                            indent=2).encode()),
                CommitOperationAdd("README.md", front_readme(index, repo).encode()),
-               CommitOperationAdd("config.json", str(HERE / "hf_config.json"))]
+               CommitOperationAdd("config.json", str(HERE / "hub_config.json"))]
         for dataset in _by_dataset(index):
             ops.append(CommitOperationAdd(f"{dataset}/README.md",
                                           dataset_readme(dataset, index).encode()))
@@ -1055,7 +1059,7 @@ def main() -> int:
         if args.dry_run:
             print(f"built {folder} (not uploaded)")
             return 0
-        shutil.copyfile(HERE / "hf_config.json", stage / "config.json")
+        shutil.copyfile(HERE / "hub_config.json", stage / "config.json")
         ops = [CommitOperationAdd(name, str(stage / name)) for name in
                ("index.json", "README.md", "config.json", f"{args.dataset}/README.md",
                 *([f"{args.dataset}/thumb.jpg"] if own_thumb else []))]

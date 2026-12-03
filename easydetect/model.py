@@ -135,6 +135,8 @@ class Detector:
         self.tracker = None
 
         hub_variant = None
+        if downloads.is_hf_name(self.model_name):         # hf:<owner>/<repo>
+            self.model_name = downloads.resolve_hf(self.model_name)
         if downloads.is_hub_name(self.model_name):        # hub:taco/ed-s-640
             folder = downloads.hub_parts(self.model_name)[1]
             if downloads.hub_task(folder)[0] == "classify":

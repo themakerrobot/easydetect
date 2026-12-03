@@ -177,3 +177,43 @@ def test_a_fresh_model_download_is_counted(monkeypatch, tmp_path):
     monkeypatch.setenv("EASYDETECT_NO_COUNT", "1")
     downloads._count(f"{downloads.DEFAULT_ASSETS_URL}/ed-s/ed-s.xml")
     assert len(asked) == 1
+
+
+def test_hf_names(monkeypatch, tmp_path):
+    """hf:<owner>/<repo> is the model the repo's config.json names; with a
+    path it is that file; the config is read once and kept for offline use."""
+    import json
+
+    import pytest
+
+    from easydetect import downloads
+    from easydetect.errors import DownloadError, ModelNotFoundError
+
+    monkeypatch.setenv("EASYDETECT_HOME", str(tmp_path))
+    reads = []
+    configs = {"a/one": {"easydetect": {"model": "ed-s"}},
+               "a/two": {"easydetect": {"model": "hub:coco/ed-s-640"}},
+               "a/three": {"easydetect": {"model": "m/best.onnx"}},
+               "a/none": {"architectures": ["X"]}}
+
+    def read(url, timeout=None):
+        reads.append(url)
+        repo = url.split("huggingface.co/", 1)[1].split("/resolve/", 1)[0]
+        if repo not in configs:
+            raise DownloadError("HTTP 404")
+        return json.dumps(configs[repo]).encode()
+
+    monkeypatch.setattr(downloads, "read_url_bytes", read)
+    assert downloads.is_hf_name("hf:a/one") and not downloads.is_hf_name("hub:a/b")
+    assert downloads.resolve_hf("hf:a/one") == "ed-s"
+    assert downloads.resolve_hf("hf:a/two") == "hub:coco/ed-s-640"
+    assert downloads.resolve_hf("hf:a/three") == "https://huggingface.co/a/three/resolve/main/m/best.onnx"
+    assert downloads.resolve_hf("hf:a/x/y/z.onnx") == "https://huggingface.co/a/x/resolve/main/y/z.onnx"
+    n = len(reads)
+    assert downloads.resolve_hf("hf:a/one") == "ed-s" and len(reads) == n     # kept a day
+    with pytest.raises(ModelNotFoundError, match="names no model"):
+        downloads.resolve_hf("hf:a/none")
+    with pytest.raises(ModelNotFoundError, match="config.json"):
+        downloads.resolve_hf("hf:a/missing")
+    with pytest.raises(ModelNotFoundError):
+        downloads.resolve_hf("hf:onlyowner")

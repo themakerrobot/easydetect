@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.3
+
+- `Detector("hf:<owner>/<repo>")` (and `Classifier`): the model a Hugging Face
+  repository's `config.json` names under `"easydetect": {"model": ...}`, or a
+  file of it, `hf:<owner>/<repo>/best.onnx`. The config is read once a day; the
+  last copy serves without a network.
+- `Classifier` takes a model's web address, as `Detector` does.
+
 ## 0.8.2
 
 - A model file downloaded fresh from easydetect's Hugging Face repos also asks

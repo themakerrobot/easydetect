@@ -1,0 +1,6 @@
+{
+  "easydetect": {
+    "model": "hub:coco/ed-s-640"
+  },
+  "about": "Load a model of this repository with pip install easydetect, then Detector(\"hub:<dataset>/<model>\"), e.g. Detector(\"hub:taco/ed-s-640\"); Detector(\"hf:leeyunjai/easydetect-hub\") loads COCO's: https://github.com/themakerrobot/easydetect"
+}

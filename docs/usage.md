@@ -91,6 +91,12 @@ the boxes come back named — on OpenVINO or ONNX Runtime. A
 `labels.txt` in its folder (the IR's `.xml` + `.bin` read their names from
 there).
 
+A model on Hugging Face loads by its repository, `Detector("hf:<owner>/<repo>")`:
+the model its `config.json` names (`{"easydetect": {"model": "best.onnx"}}`,
+a file of the repository, or `ed-s`, or `hub:<dataset>/<model>`), or a file
+of it, `Detector("hf:<owner>/<repo>/best.onnx")`. `Classifier` reads the same
+names.
+
 On an x86 CPU in float32 the two are close (ed-s at 640: 118 ms OpenVINO,
 132 ms ONNX Runtime, on a 4-core Xeon); OpenVINO's default drops to bfloat16
 where the CPU supports it, 49 ms there. Measure on your own board before

@@ -155,6 +155,54 @@ def _hub_names(base: str, dest: Path, stem: str) -> None:
                                     ensure_ascii=False), encoding="utf-8")
 
 
+#: a model on any Hugging Face repo: ``hf:<owner>/<repo>`` (the one its
+#: config.json names under "easydetect": {"model": ...}) or
+#: ``hf:<owner>/<repo>/<path of an .onnx / .xml / .pt>``
+HF_PREFIX = "hf:"
+HF = "https://huggingface.co"
+
+
+def is_hf_name(name: str | Path) -> bool:
+    return str(name).strip().lower().startswith(HF_PREFIX)
+
+
+def resolve_hf(name: str) -> str:
+    """What ``hf:<owner>/<repo>[/<path>]`` stands for: a package name (ed-s), a
+    hub name (hub:coco/ed-s-640) or a file's address. The repo's config.json is
+    read once a day (the last copy serves without a network)."""
+    import json
+    import time
+
+    rest = str(name).strip()[len(HF_PREFIX):].strip("/")
+    parts = rest.split("/")
+    if len(parts) < 2 or not all(parts[:2]):
+        raise ModelNotFoundError(f"{name!r}: a Hugging Face model is named hf:<owner>/<repo>, "
+                                 "or hf:<owner>/<repo>/<file>.onnx")
+    repo = "/".join(parts[:2])
+    if len(parts) > 2:
+        return f"{HF}/{repo}/resolve/main/{'/'.join(parts[2:])}"
+    cached = cache_dir() / "hf" / repo.replace("/", "__") / "config.json"
+    if not cached.exists() or time.time() - cached.stat().st_mtime > 86400:
+        try:
+            data = read_url_bytes(f"{HF}/{repo}/resolve/main/config.json")
+            cached.parent.mkdir(parents=True, exist_ok=True)
+            cached.write_bytes(data)
+        except DownloadError as exc:
+            if not cached.exists():
+                raise ModelNotFoundError(f"{name!r}: could not read {repo}'s config.json "
+                                         f"({exc})") from exc
+    try:
+        model = json.loads(cached.read_bytes())["easydetect"]["model"]
+    except (ValueError, KeyError, TypeError) as exc:
+        raise ModelNotFoundError(f"{name!r}: {repo}'s config.json names no model "
+                                 '("easydetect": {"model": ...}); name a file: '
+                                 f"hf:{repo}/<file>.onnx") from exc
+    model = str(model).strip()
+    if is_model_name(model) or is_hub_name(model) or is_model_url(model):
+        return model
+    return f"{HF}/{repo}/resolve/main/{model.lstrip('/')}"
+
+
 def is_model_url(name: str | Path) -> bool:
     return str(name).strip().lower().startswith(("http://", "https://"))
 

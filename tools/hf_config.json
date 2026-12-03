@@ -1,4 +1,6 @@
 {
-  "library": "easydetect",
-  "about": "Downloads of this repository are counted by requests for this file. Load the models with pip install easydetect: https://github.com/themakerrobot/easydetect"
+  "easydetect": {
+    "model": "ed-s"
+  },
+  "about": "Load this repository's model with pip install easydetect, then Detector(\"hf:leeyunjai/easydetect\"): https://github.com/themakerrobot/easydetect"
 }

@@ -220,9 +220,13 @@ class Classifier:
         self._session = None
         self._net = None
         name = str(model).strip()
+        if downloads.is_hf_name(name):                 # hf:<owner>/<repo>
+            name = downloads.resolve_hf(name)
         if downloads.is_hub_name(name):
             model = downloads.download_hub(name)
             name = str(model)
+        elif downloads.is_model_url(name):
+            name = str(downloads.model_url_to_path(name))
         low = name.lower()
         if low in {f"ed-{s}" for s in SIZES} or low in SIZES:
             self.base = f"ed-{low[-1]}"

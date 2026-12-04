@@ -224,7 +224,9 @@ dialog::backdrop{background:rgba(26,25,22,.45)}
 .ctl .file b{word-break:break-all}
 .seg2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .seg2 .db{padding:7px 10px;font-size:13px;justify-content:center}
-.inrow .db{padding:8px 14px;font-size:13.5px;cursor:pointer}
+.inrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.inrow .db{padding:8px 10px;font-size:13.5px;cursor:pointer;justify-content:center;width:100%;box-sizing:border-box}
+.inrow [hidden]{display:none}
 .found{margin-top:0}
 .found .db{padding:5px 10px;font-size:12.5px;display:inline-flex;align-items:center;gap:6px}
 .found .db i{width:10px;height:10px;border-radius:3px;display:inline-block}

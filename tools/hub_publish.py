@@ -447,8 +447,8 @@ def _by_dataset(index: dict) -> dict:
 HEADER = ("| | dataset | classes | ed-s 320&nbsp;px (8&#8209;bit) | ed-s 640&nbsp;px | "
           "ed-l 640&nbsp;px | licence |")
 #: the front page's gallery, in this order (those on the hub)
-SHOWCASE = ("coco", "ap10k", "oxford-pets", "rf100-aquarium-qlnqy", "rf100-chess-pieces-mjzgj",
-            "gwhd", "rf100-poker-cards-cxcvz", "d-fire", "swinepose", "everwatch",
+SHOWCASE = ("coco", "ap10k", "oxford-pets", "quickdraw-100", "rf100-aquarium-qlnqy",
+            "rf100-chess-pieces-mjzgj", "gwhd", "rf100-poker-cards-cxcvz", "d-fire", "swinepose",
             "rf100vl-recode-waste", "rf100-uno-deck")
 SITE = "https://themakerrobot.github.io/easydetect/"
 
@@ -596,6 +596,10 @@ def front_readme(index: dict, repo: str = REPO) -> str:
         "  with no NMS to tune: 26 ms a picture at 640 px on an Intel CPU, 38 ms on",
         "  its NPU (OpenVINO), 318 ms on a Raspberry Pi 4B at 320 px in 8 bits.",
         f"- **Four tasks.** {per_task}.",
+        *([f"- **Draw and it guesses.** [Quick, Draw! 100]({SITE}try.html#quickdraw-100/"
+           "ed-s-224-cls): 100 things children know, picked for a classroom; draw one in your",
+           "  browser and it names it as you draw (or all 345 with `quickdraw`)."]
+          if any(k.startswith("quickdraw-100/") for k in index) else []),
         "- **The size you need.** 320 px with an 8-bit file for small devices, 640 px for",
         "  accuracy, and ed-l 640 for a GPU where it scores higher than ed-s.",
         f"- **{datasets} datasets, {len(order)} kinds of work:** "

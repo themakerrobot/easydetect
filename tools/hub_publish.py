@@ -336,6 +336,67 @@ def cls_sample(model, names: list, val: list, out: Path, tries: int = 300) -> No
     cv2.imwrite(str(out), sheet, [cv2.IMWRITE_JPEG_QUALITY, 85])
 
 
+def refresh_cls_int8(repo: str, stage: Path, hub_root: str, dry_run: bool,
+                     only: str | None = None) -> int:
+    """Every classifier's 8-bit file made again by export_int8() (percentile
+    calibration) from its float ONNX on the hub, scored on its val pictures:
+    the files, the list, the pages; one commit."""
+    from huggingface_hub import CommitOperationAdd, HfApi, hf_hub_download
+
+    from easydetect import Classifier, downloads
+    from easydetect.cls_trainer import export_int8
+
+    index = json.loads(Path(hf_hub_download(repo, "index.json", force_download=True)).read_text())
+    root = Path(hub_root).expanduser()
+    ops, changed = [], set()
+    for key, m in sorted(index.items()):
+        dataset = key.split("/", 1)[0]
+        if m.get("task") != "classify" or (only and dataset != only):
+            continue
+        data = next((d for d in (root / f"{dataset}-cls", root / dataset / "cls")
+                     if (d / ".ready").exists()), None)
+        if data is None:
+            print(f"{key}: no pictures under {root}; kept as it is", flush=True)
+            continue
+        name = f"{dataset}-{key.split('/', 1)[1]}"
+        work = stage / key
+        work.mkdir(parents=True, exist_ok=True)
+        onnx = work / f"{name}.onnx"
+        shutil.copyfile(downloads.download_hub(f"hub:{key}"), onnx)
+        int8 = export_int8(onnx, data, int(m.get("imgsz", 224)), log=lambda *a, **k: None)
+        score8 = Classifier(int8, backend="onnxruntime", device="CPU", verbose=False).val(data)
+        before = m.get("score_int8")
+        m["score_int8"] = round(score8["top1"], 4)
+        print(f"{key}: 8-bit {before} -> {m['score_int8']} (float {m.get('score')})", flush=True)
+        ops.append(CommitOperationAdd(f"{key}/{int8.name}", str(int8)))
+        ops.append(CommitOperationAdd(f"{key}/model.json", json.dumps(
+            {**json.loads(Path(hf_hub_download(repo, f"{key}/model.json",
+                                               force_download=True)).read_text()),
+             "score_int8": m["score_int8"]}, ensure_ascii=False, indent=2).encode()))
+        changed.add(dataset)
+    if not ops:
+        print("nothing made again")
+        return 0
+    with _publishing(stage):
+        fresh = json.loads(Path(hf_hub_download(repo, "index.json",
+                                                force_download=True)).read_text())
+        for key, m in index.items():                 # only the 8-bit scores, onto the newest list
+            if key in fresh and m.get("task") == "classify" and key.split("/", 1)[0] in changed:
+                fresh[key]["score_int8"] = m["score_int8"]
+        _fill_categories(fresh)
+        ops += [CommitOperationAdd("index.json", json.dumps(fresh, ensure_ascii=False,
+                                                            indent=2).encode()),
+                CommitOperationAdd("README.md", front_readme(fresh, repo).encode())]
+        for dataset in sorted(changed):
+            ops.append(CommitOperationAdd(f"{dataset}/README.md",
+                                          dataset_readme(dataset, fresh).encode()))
+        if not dry_run:
+            HfApi().create_commit(repo, ops, commit_message=f"{len(changed)} classifiers: 8-bit "
+                                  "files calibrated by percentile")
+    print(f"{len(changed)} classifiers" + (" (dry run)" if dry_run else ""))
+    return 0
+
+
 def refresh_cls_samples(repo: str, stage: Path, hub_root: str, dry_run: bool) -> int:
     """Every classifier's sample.jpg drawn again by cls_sample() from its val
     pictures (``<hub_root>/<dataset>-cls``, or ``<hub_root>/<dataset>/cls`` for a
@@ -1068,12 +1129,17 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true", help="build, do not upload")
     parser.add_argument("--beat", help="publish only if it scores above this model of the same "
                         "dataset in the repo (e.g. ed-s-640 for an ed-l)")
+    parser.add_argument("--refresh-cls-int8", action="store_true",
+                        help="make every classifier's 8-bit file again (percentile calibration)")
     parser.add_argument("--refresh-cls-samples", action="store_true",
                         help="draw every classifier's sample.jpg again (needs its val pictures)")
     parser.add_argument("--remove-unbeaten", action="store_true",
                         help="take down the ed-l models that do not score above ed-s")
     args = parser.parse_args()
     sys.stdout.reconfigure(line_buffering=True)
+    if args.refresh_cls_int8:
+        return refresh_cls_int8(args.repo, Path(args.stage).expanduser(), args.hub_root,
+                                args.dry_run, only=args.dataset)
     if args.refresh_cls_samples:
         return refresh_cls_samples(args.repo, Path(args.stage).expanduser(), args.hub_root,
                                    args.dry_run)

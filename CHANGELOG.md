@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- A classifier's 8-bit export calibrates each tensor to its 99.99th percentile, not its
+  extremes: Quick, Draw! 100 keeps 0.92 in 8 bits (0.50 before), EuroSAT 0.98 (0.95).
+
 ## 0.8.6
 
 - `Classifier.predict` takes a video, a webcam (`0`) or a stream, frame by frame, with

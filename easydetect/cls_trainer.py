@@ -324,9 +324,14 @@ def export_onnx(ckpt_path: str | Path, out: str | Path | None = None, log=print)
 def export_int8(onnx_path: str | Path, data: str | Path, imgsz: int, pictures: int = 200,
                 log=print) -> Path:
     """An 8-bit copy of a classifier ``.onnx`` (``<stem>-int8.onnx``),
-    calibrated on up to ``pictures`` of ``data``'s training pictures."""
+    calibrated on up to ``pictures`` of ``data``'s training pictures. Each
+    tensor's range is its 99.99th percentile, not its extremes: a few outlying
+    values (line drawings on white are full of them) would otherwise stretch
+    the range and leave too few steps for the rest (Quick, Draw! 100: 0.50
+    against 0.92 in float; percentile: 0.92)."""
     from onnxruntime.quantization import (
         CalibrationDataReader,
+        CalibrationMethod,
         QuantFormat,
         QuantType,
         quantize_static,
@@ -355,7 +360,8 @@ def export_int8(onnx_path: str | Path, data: str | Path, imgsz: int, pictures: i
     out = onnx_path.with_name(f"{onnx_path.stem}-int8.onnx")
     quantize_static(str(onnx_path), str(out), Reader(), quant_format=QuantFormat.QDQ,
                     per_channel=True, activation_type=QuantType.QUInt8,
-                    weight_type=QuantType.QInt8)
+                    weight_type=QuantType.QInt8, calibrate_method=CalibrationMethod.Percentile,
+                    extra_options={"CalibPercentile": 99.99})
     embed_metadata(out, onnx_metadata(onnx_path))
     log(f"{out}: {out.stat().st_size / 1e6:.1f} MB, 8-bit, calibrated on {len(chosen)} pictures")
     return out

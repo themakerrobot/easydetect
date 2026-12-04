@@ -278,17 +278,17 @@ DATASETS = {
                 "Faces_easy (the Faces pictures cut closer) are left out; a fifth of each "
                 "class, by file name, scores it.",
     },
-    "quickdraw-50": {
-        "title": "Quick, Draw! 50 (for a classroom)",
+    "quickdraw-100": {
+        "title": "Quick, Draw! 100 (for a classroom)",
         "license": "CC BY 4.0",
         "source": "https://github.com/googlecreativelab/quickdraw-dataset",
         "attribution": "The Quick, Draw! Dataset, Google, CC BY 4.0.",
         "citation": "J. Jongejan, H. Rowley, T. Kawashima, J. Kim, N. Fox-Gieg. The Quick, "
                     "Draw! A.I. Experiment. quickdraw.withgoogle.com, 2016.",
-        "note": "50 of Quick, Draw!'s things, picked for a classroom: ones children know, few "
-                "that look alike (animals, food, weather, everyday things, two shapes). The "
-                "same drawings as quickdraw: the first 30,200 of each, drawings 2,001 to 2,200 "
-                "to score it.",
+        "note": "100 of Quick, Draw!'s things, picked for a classroom: ones children know, "
+                "few that look alike (animals, food, things at home, vehicles, weather and "
+                "nature, the body, a few shapes). The same drawings as quickdraw: the first "
+                "30,200 of each, drawings 2,001 to 2,200 to score it.",
     },
     "rock-paper-scissors": {
         "title": "Rock Paper Scissors (hands)",
@@ -502,7 +502,8 @@ CATEGORIES = {
     # first on the page: a few clear, everyday classes, quick to show what a
     # detector does (a webcam and hands, cards, coins, animals, furniture);
     # full keys, listed ahead of their own category
-    "Getting started": "mnist fashion-mnist quickdraw quickdraw-50 rock-paper-scissors  "
+    "Getting started": "mnist fashion-mnist quickdraw quickdraw-100  "
+                       "rock-paper-scissors  "
                        "rf100-furniture-ngpea rf100-animals-ij5d2 rf100-hand-gestures-jps7z  "
                        "rf100-uno-deck rf100-chess-pieces-mjzgj rf100-coins-1apki  "
                        "rf100-currency-v4f8j rf100-digits-t2eg6 rf100-soda-bottles  "

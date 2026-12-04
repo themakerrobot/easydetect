@@ -389,7 +389,7 @@ async function flipCamera() {
 /* ---------------------------------------------------------------- drawing */
 
 /* datasets drawn by hand: "light" lines on black (MNIST's way), "dark" on white */
-const DRAW = { quickdraw: "dark", "quickdraw-50": "dark", mnist: "light", kmnist: "light", "rf100-number-ops": "dark" };
+const DRAW = { quickdraw: "dark", "quickdraw-100": "dark", mnist: "light", kmnist: "light", "rf100-number-ops": "dark" };
 /* the pad is drawn at 640 px so it looks sharp; the model reads it at its own
    input size (224 for a classifier, 320 or 640 for a detector), scaled down
    smoothly, the way its training pictures were */

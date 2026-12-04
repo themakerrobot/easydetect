@@ -782,9 +782,9 @@ HUB_HEAVY = ("doclaynet", "caltech-camera-traps", "lvis", "openimages", "izembek
              "channel-islands", "island-conservation", "publaynet")
 
 #: classifiers that train alone: the most pictures
-HUB_CLS_HEAVY = ("coco", "quickdraw", "quickdraw-50", "openimages")
+HUB_CLS_HEAVY = ("coco", "quickdraw", "quickdraw-100", "openimages")
 #: classifiers trained longer than the rule by picture count
-HUB_CLS_EPOCHS = {"quickdraw": 15, "quickdraw-50": 15}
+HUB_CLS_EPOCHS = {"quickdraw": 15, "quickdraw-100": 15}
 
 
 #: boxes a picture above which a dataset trains alone (it needs far more memory)

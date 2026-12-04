@@ -10,9 +10,10 @@ mkdir -p "$LOGS"
 echo "===== $(date '+%F %T') boot queue" >> "$LOGS/boot-queue.log"
 git pull -q >> "$LOGS/boot-queue.log" 2>&1
 
-# the Quick, Draw! classifiers (345 things, then the classroom's 50)
-$PY -u tools/long_run.py --root "$HOME/longrun-cls" \
-    --only hub-cls-quickdraw hub-cls-quickdraw-50 >> "$LOGS/cls.out" 2>&1
+# the Quick, Draw! classifiers (345 things, then the classroom's 100),
+# behind a run already holding ~/longrun-cls
+$PY -u tools/long_run.py --root "$HOME/longrun-cls" --wait-lock \
+    --only hub-cls-quickdraw hub-cls-quickdraw-100 >> "$LOGS/cls.out" 2>&1
 # the last ed-l: DocLayNet (behind any run already holding ~/longrun)
 $PY -u tools/long_run.py --wait-lock --only hubl-doclaynet-640 >> "$LOGS/driver.log" 2>&1
 

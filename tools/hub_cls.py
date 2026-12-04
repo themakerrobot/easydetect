@@ -57,15 +57,21 @@ THIRD = ["rf100-aquarium-qlnqy", "rf100-underwater-objects-5v7p8", "channel-isla
          "rf100vl-water-meter", "rf100vl-ball"]
 #: classification sets, downloaded as they are (see native())
 NATIVE = ["fashion-mnist", "kmnist", "eurosat", "caltech-101", "rock-paper-scissors",
-          "quickdraw", "quickdraw-50"]
-#: Quick, Draw! for a classroom: 50 things children know, few that look alike
-QUICKDRAW_50 = [
+          "quickdraw", "quickdraw-100"]
+#: Quick, Draw! for a classroom: 100 things children know, few that look alike
+QUICKDRAW_100 = [
     "cat", "dog", "fish", "bird", "rabbit", "snake", "butterfly", "spider", "elephant", "giraffe",
     "octopus", "snail", "apple", "banana", "ice cream", "pizza", "carrot", "grapes", "donut",
     "sun", "moon", "star", "cloud", "tree", "flower", "rainbow", "lightning", "house", "car",
     "bicycle", "airplane", "umbrella", "clock", "key", "scissors", "eyeglasses", "t-shirt", "book",
     "light bulb", "guitar", "ladder", "cup", "crown", "sailboat", "smiley face", "eye", "hand",
-    "snowman", "triangle", "square"]
+    "snowman", "triangle", "square",
+    "cow", "duck", "frog", "horse", "monkey", "owl", "penguin", "pig", "sheep", "shark", "whale",
+    "bee", "crab", "strawberry", "watermelon", "pineapple", "hamburger", "hot dog",
+    "birthday cake", "lollipop", "mushroom", "chair", "bed", "door", "hammer", "fork",
+    "toothbrush", "backpack", "candle", "camera", "headphones", "pencil", "telephone",
+    "television", "bus", "train", "helicopter", "mountain", "snowflake", "cactus", "leaf", "ear",
+    "nose", "foot", "hat", "shoe", "drums", "piano", "castle", "The Eiffel Tower"]
 ALL = FIRST + SECOND + THIRD + NATIVE
 #: where a mirror image is another thing (a letter, a digit, an arrow, a label)
 NO_FLIP = {"mnist", "rf100-sign-language-sokdr", "rf100-digits-t2eg6", "rf100-soda-bottles",
@@ -483,7 +489,7 @@ def quickdraw(folder: str | Path, workers: int = 16) -> Path:
     return out
 
 
-def quickdraw_subset(folder: str | Path, classes: list[str] = QUICKDRAW_50) -> Path:
+def quickdraw_subset(folder: str | Path, classes: list[str] = QUICKDRAW_100) -> Path:
     """``classes`` of Quick, Draw! as their own set: ``folder/cls`` linking to the
     full set's folders (``quickdraw`` beside ``folder``, laid out first if needed)."""
     folder = Path(folder).expanduser()
@@ -517,7 +523,7 @@ def native(key: str, folder: str | Path) -> Path:
             return idx_set(key, folder)
         return {"eurosat": eurosat, "caltech-101": caltech101,
                 "rock-paper-scissors": rock_paper_scissors, "quickdraw": quickdraw,
-                "quickdraw-50": quickdraw_subset}[key](folder)
+                "quickdraw-100": quickdraw_subset}[key](folder)
 
 
 def main() -> int:

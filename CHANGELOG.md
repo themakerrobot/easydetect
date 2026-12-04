@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `Classifier.predict` takes a video, a webcam (`0`) or a stream, frame by frame, with
+  `stream=`, `show=` and `save=` as `Detector.predict`; so does `easydetect classify`.
+
 ## 0.8.5
 
 - `Classifier` reads a picture by its web address, as `Detector` does.

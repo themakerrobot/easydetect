@@ -148,7 +148,7 @@ class ClsResult:
                  "confidence": round(float(self.probs[i]), 5)}
                 for i in [int(j) for j in np.argsort(-self.probs)[:k]]]
 
-    def plot(self) -> np.ndarray:
+    def plot(self, **_) -> np.ndarray:
         """The picture with its likeliest classes written on it (BGR)."""
         import cv2
 
@@ -371,8 +371,27 @@ class Classifier:
         out = self._session.create_infer_request().infer({0: batch})
         return np.asarray(out[self._session.outputs[0]])
 
-    def predict(self, source, batch: int = 16, **_) -> list[ClsResult]:
-        """Classify a picture, a folder, a glob, a BGR array or a list of these."""
+    def predict(self, source, batch: int = 16, stream: bool = False, show: bool = False,
+                save: bool = False, project: str = "runs", name: str = "classify",
+                vid_stride: int = 1, verbose: bool | None = None, **_):
+        """Classify a picture, a folder, a glob, a picture's address, a BGR array
+        or a list of these; or a video, a webcam (``0``) or a stream frame by
+        frame. A list of ClsResult, or a generator with ``stream=True`` (for a
+        long video or a live camera). ``show=True`` opens a window (q or Esc
+        stops); ``save=True`` writes the pictures and videos with their
+        answers under ``runs/classify/<name>``, as Detector.predict does."""
+        from .sources import _expand
+
+        moving = not isinstance(source, np.ndarray) and any(
+            kind == "stream" or kind == "video" for kind, _ in _expand(source))
+        if moving or show or save:
+            frames = self._frames(source, show, save, project, name, vid_stride,
+                                  self.verbose if verbose is None else verbose)
+            return frames if stream else list(frames)
+        results = self._pictures(source, batch)
+        return iter(results) if stream else results
+
+    def _pictures(self, source, batch: int) -> list[ClsResult]:
         pictures = _read_sources(source)
         results: list[ClsResult] = []
         for i in range(0, len(pictures), batch):
@@ -381,6 +400,38 @@ class Classifier:
             for (img, path), p in zip(part, self._probs(x), strict=True):
                 results.append(ClsResult(p, self.names, path, img))
         return results
+
+    def _frames(self, source, show: bool, save: bool, project: str, name: str,
+                vid_stride: int, verbose: bool):
+        """One result a frame, as it comes (the webcam's newest frame first)."""
+        import time
+
+        from .model import _close_windows, _display, _OutputWriter, increment_path
+        from .sources import SourceLoader
+
+        loader = SourceLoader(source, vid_stride=vid_stride)
+        save_dir = increment_path(Path(project) / "classify" / name) if save else None
+        writer = _OutputWriter(save_dir) if save_dir else None
+        if save_dir and verbose:
+            print(f"results will be saved to {save_dir}")
+        try:
+            for frame in loader:
+                started = time.perf_counter()
+                probs = self._probs(preprocess(frame.img, self.imgsz)[None])[0]
+                result = ClsResult(probs, self.names, str(frame.path), frame.img)
+                if verbose:
+                    print(f"{frame.prefix()}{self.imgsz}x{self.imgsz} {result.name} "
+                          f"{result.top1conf:.2f}, {(time.perf_counter() - started) * 1e3:.1f}ms")
+                if writer is not None:
+                    writer.write(result, frame)
+                if show and not _display(result, frame):
+                    break                        # the viewer asked to stop
+                yield result
+        finally:
+            if writer is not None:
+                writer.close()
+            if show:
+                _close_windows()
 
     __call__ = predict
 

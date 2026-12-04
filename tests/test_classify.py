@@ -208,3 +208,29 @@ def test_a_result_saves_like_a_detectors(tmp_path, monkeypatch):
     assert out.exists() and cv2.imread(str(out)).shape == (40, 60, 3)
     monkeypatch.chdir(tmp_path)
     assert r.save().name == "pet.jpg"
+
+
+@needs_torch
+def test_a_video_frame_by_frame_and_saved(trained, tmp_path):
+    """A video goes through frame by frame, as a list or a stream, and save=True
+    writes it again with the answers on it."""
+    data, best = trained
+    model = Classifier(best.with_suffix(".onnx"), backend="onnxruntime", verbose=False)
+    clip = tmp_path / "clip.mp4"
+    out = cv2.VideoWriter(str(clip), cv2.VideoWriter_fourcc(*"mp4v"), 10, (80, 60))
+    red = cv2.imread(str(next((data / "red").glob("*.jpg"))))
+    for _ in range(6):
+        out.write(red)
+    out.release()
+    results = model.predict(clip)
+    assert len(results) == 6 and all(r.name == results[0].name for r in results)
+    gen = model.predict(clip, stream=True)
+    assert not isinstance(gen, list) and len(list(gen)) == 6
+    saved = model.predict(clip, save=True, project=tmp_path / "runs", name="v")
+    assert len(saved) == 6
+    written = list((tmp_path / "runs" / "classify").rglob("*.mp4"))
+    assert len(written) == 1
+    assert cv2.VideoCapture(str(written[0])).get(cv2.CAP_PROP_FRAME_COUNT) == 6
+    # pictures still go in batches, and stream=True gives them one at a time
+    pics = sorted((data / "red").glob("*.jpg"))[:3]
+    assert len(model.predict(pics)) == 3 and len(list(model.predict(pics, stream=True))) == 3

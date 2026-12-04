@@ -243,9 +243,12 @@ def _classify(mode: str, overrides: dict[str, Any]) -> int:
     if mode == "predict":
         source = _take(overrides, "source")
         if source is None:
-            print("predict needs source=… (picture, folder or glob)", file=sys.stderr)
+            print("predict needs source=… (a picture, folder, glob, video, or 0 for the "
+                  "webcam)", file=sys.stderr)
             return 2
-        for r in model.predict(source):
+        show, save = bool(_take(overrides, "show", False)), bool(_take(overrides, "save", False))
+        for r in model.predict(source, stream=True, show=show, save=save, verbose=False,
+                               vid_stride=int(_take(overrides, "vid_stride", 1))):
             print(f"{r.path or '-'}  " + "  ".join(f"{s['name']} {s['confidence']:.3f}"
                                                    for s in r.summary(3)))
         return 0

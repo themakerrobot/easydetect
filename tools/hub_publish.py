@@ -710,6 +710,10 @@ def front_readme(index: dict, repo: str = REPO) -> str:
            "ed-s-224-cls): 100 things children know, picked for a classroom; draw one in your",
            "  browser and it names it as you draw (or all 345 with `quickdraw`)."]
           if any(k.startswith("quickdraw-100/") for k in index) else []),
+        *([f"- **Draw several, it finds each.** [Quick, Draw! on a canvas]({SITE}try.html#"
+           "quickdraw-det/ed-s-640): the same 100 things as a detector; draw a few on one",
+           "  page and it boxes and names every one."]
+          if any(k.startswith("quickdraw-det/") for k in index) else []),
         "- **The size you need.** 320 px with an 8-bit file for small devices, 640 px for",
         "  accuracy, and ed-l 640 for a GPU where it scores higher than ed-s.",
         f"- **{datasets} datasets, {len(order)} kinds of work:** "

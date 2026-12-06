@@ -290,6 +290,20 @@ DATASETS = {
                 "nature, the body, a few shapes). The same drawings as quickdraw: the first "
                 "30,200 of each, drawings 2,001 to 2,200 to score it.",
     },
+    "quickdraw-det": {
+        "title": "Quick, Draw! 100 on a canvas (several drawings)",
+        "license": "CC BY 4.0",
+        "source": "https://github.com/googlecreativelab/quickdraw-dataset",
+        "attribution": "The Quick, Draw! Dataset, Google, CC BY 4.0; drawings placed on "
+                       "canvases by easydetect (tools/quickdraw_det.py).",
+        "citation": "J. Jongejan, H. Rowley, T. Kawashima, J. Kim, N. Fox-Gieg. The Quick, "
+                    "Draw! A.I. Experiment. quickdraw.withgoogle.com, 2016.",
+        "note": "Made, not collected: quickdraw-100's 100 things, their strokes drawn again "
+                "0 to 6 to a 640 x 640 canvas (black lines on white, one pen width a canvas) "
+                "with the boxes known; 50,000 canvases train, 2,000 score it. The scoring "
+                "canvases use only drawings 2,001 to 2,200 of each class, which no training "
+                "canvas uses. Drawings on paper or a drawing pad may score lower than these.",
+    },
     "rock-paper-scissors": {
         "title": "Rock Paper Scissors (hands)",
         "license": "CC BY 2.0",
@@ -502,7 +516,7 @@ CATEGORIES = {
     # first on the page: a few clear, everyday classes, quick to show what a
     # detector does (a webcam and hands, cards, coins, animals, furniture);
     # full keys, listed ahead of their own category
-    "Getting started": "mnist fashion-mnist quickdraw quickdraw-100  "
+    "Getting started": "mnist fashion-mnist quickdraw quickdraw-100 quickdraw-det  "
                        "rock-paper-scissors  "
                        "rf100-furniture-ngpea rf100-animals-ij5d2 rf100-hand-gestures-jps7z  "
                        "rf100-uno-deck rf100-chess-pieces-mjzgj rf100-coins-1apki  "

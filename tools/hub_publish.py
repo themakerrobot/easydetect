@@ -366,6 +366,10 @@ def refresh_cls_int8(repo: str, stage: Path, hub_root: str, dry_run: bool,
         int8 = export_int8(onnx, data, int(m.get("imgsz", 224)), log=lambda *a, **k: None)
         score8 = Classifier(int8, backend="onnxruntime", device="CPU", verbose=False).val(data)
         before = m.get("score_int8")
+        if before is not None and round(score8["top1"], 4) < before:
+            print(f"{key}: 8-bit {before} kept (this calibration: {score8['top1']:.4f})",
+                  flush=True)
+            continue
         m["score_int8"] = round(score8["top1"], 4)
         print(f"{key}: 8-bit {before} -> {m['score_int8']} (float {m.get('score')})", flush=True)
         ops.append(CommitOperationAdd(f"{key}/{int8.name}", str(int8)))
@@ -394,6 +398,51 @@ def refresh_cls_int8(repo: str, stage: Path, hub_root: str, dry_run: bool,
             HfApi().create_commit(repo, ops, commit_message=f"{len(changed)} classifiers: 8-bit "
                                   "files calibrated by percentile")
     print(f"{len(changed)} classifiers" + (" (dry run)" if dry_run else ""))
+    return 0
+
+
+def revert_cls_int8(repo: str, stage: Path, datasets: list[str], dry_run: bool) -> int:
+    """These datasets' classifier 8-bit files and scores as they were before the
+    last percentile remake (the commit before it, from the repo's history)."""
+    from huggingface_hub import CommitOperationAdd, HfApi, hf_hub_download
+
+    api = HfApi()
+    commits = api.list_repo_commits(repo)
+    at = next((i for i, c in enumerate(commits) if "calibrated by percentile" in c.title), None)
+    if at is None or at + 1 >= len(commits):
+        raise SystemExit("no percentile remake in the history")
+    before = commits[at + 1].commit_id
+    print(f"files as of {before[:8]} (before {commits[at].commit_id[:8]})", flush=True)
+    old = json.loads(Path(hf_hub_download(repo, "index.json", revision=before)).read_text())
+    ops = []
+    with _publishing(stage):
+        index = json.loads(Path(hf_hub_download(repo, "index.json",
+                                                force_download=True)).read_text())
+        for dataset in datasets:
+            key = f"{dataset}/ed-s-224-cls"
+            if key not in old or key not in index:
+                print(f"{key}: not on the hub then and now; skipped", flush=True)
+                continue
+            name = f"{dataset}-ed-s-224-cls-int8.onnx"
+            path = hf_hub_download(repo, f"{key}/{name}", revision=before)
+            ops.append(CommitOperationAdd(f"{key}/{name}", path))
+            info = json.loads(Path(hf_hub_download(repo, f"{key}/model.json",
+                                                   force_download=True)).read_text())
+            info["score_int8"] = index[key]["score_int8"] = old[key]["score_int8"]
+            ops.append(CommitOperationAdd(f"{key}/model.json", json.dumps(
+                info, ensure_ascii=False, indent=2).encode()))
+            ops.append(CommitOperationAdd(f"{dataset}/README.md",
+                                          dataset_readme(dataset, index).encode()))
+            print(f"{key}: 8-bit back to {old[key]['score_int8']}", flush=True)
+        if not ops:
+            return 0
+        _fill_categories(index)
+        ops += [CommitOperationAdd("index.json", json.dumps(index, ensure_ascii=False,
+                                                            indent=2).encode()),
+                CommitOperationAdd("README.md", front_readme(index, repo).encode())]
+        if not dry_run:
+            api.create_commit(repo, ops, commit_message="8-bit files back where the old "
+                              "calibration scored higher")
     return 0
 
 
@@ -1131,6 +1180,8 @@ def main() -> int:
                         "dataset in the repo (e.g. ed-s-640 for an ed-l)")
     parser.add_argument("--refresh-cls-int8", action="store_true",
                         help="make every classifier's 8-bit file again (percentile calibration)")
+    parser.add_argument("--revert-cls-int8", nargs="+", metavar="DATASET",
+                        help="put these classifiers' 8-bit files back as before the remake")
     parser.add_argument("--refresh-cls-samples", action="store_true",
                         help="draw every classifier's sample.jpg again (needs its val pictures)")
     parser.add_argument("--remove-unbeaten", action="store_true",
@@ -1140,6 +1191,9 @@ def main() -> int:
     if args.refresh_cls_int8:
         return refresh_cls_int8(args.repo, Path(args.stage).expanduser(), args.hub_root,
                                 args.dry_run, only=args.dataset)
+    if args.revert_cls_int8:
+        return revert_cls_int8(args.repo, Path(args.stage).expanduser(), args.revert_cls_int8,
+                               args.dry_run)
     if args.refresh_cls_samples:
         return refresh_cls_samples(args.repo, Path(args.stage).expanduser(), args.hub_root,
                                    args.dry_run)

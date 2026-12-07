@@ -45,15 +45,6 @@ jobs:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: |
           cp -r site space && cp tools/space_README.md space/README.md
-          # the Space keeps to the models: no link out to the drawing game
-          python - <<'PY'
-          import pathlib, re
-          for page in pathlib.Path("space").glob("*.html"):
-              html = page.read_text()
-              html = re.sub(r'<a [^>]*easydraw/[^>]*>.*?</a>', "", html)
-              assert "easydraw" not in html, page
-              page.write_text(html)
-          PY
           python - <<'PY'
           import os
           from huggingface_hub import HfApi

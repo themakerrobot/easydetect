@@ -3,7 +3,7 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: ["site/**", ".github/workflows/pages.yml"]
+    paths: ["site/**", "tools/space_README.md", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -35,3 +35,23 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+  # the same pages as a Hugging Face Space, linked from the model cards
+  space:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q huggingface_hub
+      - env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          cp -r site space && cp tools/space_README.md space/README.md
+          python - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          repo = "leeyunjai/easydetect"
+          api.create_repo(repo, repo_type="space", space_sdk="static", exist_ok=True)
+          print(api.upload_folder(folder_path="space", repo_id=repo, repo_type="space",
+                                  commit_message="site from ${{ github.sha }}",
+                                  delete_patterns=["*.html", "js/**", "css/**", "img/**"]))
+          PY

@@ -1,6 +1,7 @@
 ---
 license: apache-2.0
 library_name: easydetect
+inference: false
 pipeline_tag: object-detection
 tags:
   - object-detection
@@ -33,6 +34,7 @@ easydetect:
 [GitHub](https://github.com/themakerrobot/easydetect) ·
 [PyPI](https://pypi.org/project/easydetect/) ·
 [easydetect hub: ready models for 200+ datasets](https://huggingface.co/leeyunjai/easydetect-hub) ·
+[**Try it in a Space**](https://huggingface.co/spaces/leeyunjai/easydetect) ·
 [easydetect lab: train your own](https://themakerrobot.github.io/easydetect-lab/)
 
 ![detections on a street scene](https://raw.githubusercontent.com/themakerrobot/easydetect/main/docs/assets/demo.jpg)

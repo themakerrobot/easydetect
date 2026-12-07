@@ -561,6 +561,7 @@ SHOWCASE = ("coco", "ap10k", "oxford-pets", "quickdraw-100", "rf100-aquarium-qln
             "rf100-chess-pieces-mjzgj", "gwhd", "rf100-poker-cards-cxcvz", "d-fire", "swinepose",
             "rf100vl-recode-waste", "rf100-uno-deck")
 SITE = "https://themakerrobot.github.io/easydetect/"
+SPACE = "https://huggingface.co/spaces/leeyunjai/easydetect"
 
 
 def short_title(title: str) -> str:
@@ -677,6 +678,7 @@ def front_readme(index: dict, repo: str = REPO) -> str:
         # each model follows its dataset's terms: not one licence for the repository
         "---", "license: other", "license_name: dataset-terms",
         f"license_link: https://huggingface.co/{repo}#licence", "library_name: easydetect",
+        "inference: false",
         "pipeline_tag: object-detection", "tags:", "  - object-detection", "  - detr",
         "  - image-classification", "  - image-segmentation", "  - keypoint-detection",
         "  - onnx", "  - openvino", "  - int8", "  - raspberry-pi", "  - edge",
@@ -692,6 +694,7 @@ def front_readme(index: dict, repo: str = REPO) -> str:
         "on a laptop CPU,**  ",
         "**an Intel NPU or a Raspberry Pi. No PyTorch, no GPU, one file.**", "",
         f"[**Browse and try them in your browser**]({SITE}) · "
+        f"[Space]({SPACE}) · "
         "[PyPI](https://pypi.org/project/easydetect/) · "
         "[GitHub](https://github.com/themakerrobot/easydetect) · "
         "[Train your own: easydetect lab](https://themakerrobot.github.io/easydetect-lab/)", "",

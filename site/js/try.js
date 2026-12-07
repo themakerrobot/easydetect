@@ -58,7 +58,8 @@ const T = {
   },
 };
 let lang = (() => { try { return localStorage.getItem("hub.lang"); } catch { return null; } })()
-  || ((navigator.language || "").toLowerCase().startsWith("ko") ? "ko" : "en");
+  || (location.hostname.endsWith(".hf.space") ? "en"   // the Hugging Face Space opens in English
+      : (navigator.language || "").toLowerCase().startsWith("ko") ? "ko" : "en");
 const t = (k) => (T[lang] && T[lang][k]) ?? T.en[k] ?? k;
 
 

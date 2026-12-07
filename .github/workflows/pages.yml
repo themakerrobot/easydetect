@@ -53,5 +53,5 @@ jobs:
           api.create_repo(repo, repo_type="space", space_sdk="static", exist_ok=True)
           print(api.upload_folder(folder_path="space", repo_id=repo, repo_type="space",
                                   commit_message="site from ${{ github.sha }}",
-                                  delete_patterns=["*.html", "js/**", "css/**", "img/**"]))
+                                  delete_patterns=["*.html", "*.css", "js/**", "css/**", "img/**"]))
           PY

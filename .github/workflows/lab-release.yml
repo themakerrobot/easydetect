@@ -1,17 +1,18 @@
 name: lab-release
 
-# The offline Windows bundles of an easydetect lab release, copied from its
-# GitHub release into the Hugging Face repo beside the weights
-# (leeyunjai/easydetect, release/), with a .sha256 for each and latest.json
-# saying which version is newest. Hugging Face takes files of any size (a
-# GitHub release stops at 2 GB) and is the faster download. The previous
-# version's bundles are removed. Needs the repository secret HF_TOKEN (write).
+# The offline Windows bundles of an easydetect lab release, built by the lab's
+# offline-bundle workflow (called from here, so it uploads with this repository's
+# HF_TOKEN) straight into the Hugging Face repo beside the weights
+# (leeyunjai/easydetect, release/), each with its .sha256; then latest.json says
+# which version is newest and the previous version's bundles are removed. The
+# GitHub release carries no files: one stops at 2 GiB, and the Intel GPU bundle
+# is past it. Needs the repository secret HF_TOKEN (write).
 
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "The easydetect-lab release to copy, e.g. v0.8.1"
+        description: "The easydetect-lab release to build, e.g. v0.8.8"
         required: true
 
 permissions:
@@ -22,79 +23,63 @@ env:
   LAB: themakerrobot/easydetect-lab
 
 jobs:
-  copy:
+  bundles:
+    uses: themakerrobot/easydetect-lab/.github/workflows/offline-bundle.yml@main
+    with:
+      tag: ${{ inputs.tag }}
+    secrets:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+
+  publish:
+    needs: bundles
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
       - run: pip install "huggingface_hub>=0.30"
-      - name: Fetch the bundles from the GitHub release
-        env:
-          TAG: ${{ inputs.tag }}
-        run: |
-          set -euo pipefail
-          version="${TAG#v}"
-          mkdir -p out/release
-          for variant in "" "-intel-gpu"; do
-            src="easydetect-lab-offline-win64${variant}.zip"
-            dst="easydetect-lab-${version}-offline-win64${variant}.zip"
-            curl -fL --retry 5 -o "out/release/${dst}" \
-              "https://github.com/${LAB}/releases/download/${TAG}/${src}"
-            (cd out/release && sha256sum "${dst}" > "${dst}.sha256")
-            ls -l "out/release/${dst}"
-          done
-          cat out/release/*.sha256
-      - name: latest.json and the repo's README
-        env:
-          TAG: ${{ inputs.tag }}
-        run: |
-          python - <<'PY'
-          import json, os, time
-          from pathlib import Path
-          tag = os.environ["TAG"]
-          version = tag.removeprefix("v")
-          base = f"https://huggingface.co/{os.environ['HF_REPO']}/resolve/main/"
-          files = []
-          for variant, suffix in (("cpu", ""), ("intel-gpu", "-intel-gpu")):
-              name = f"release/easydetect-lab-{version}-offline-win64{suffix}.zip"
-              path = Path("out") / name
-              files.append({
-                  "variant": variant, "file": name, "size": path.stat().st_size,
-                  "sha256": (path.parent / (path.name + ".sha256")).read_text().split()[0],
-                  "url": base + name + "?download=true",
-              })
-          latest = {"name": "easydetect-lab", "version": version, **{k: files[0][k] for k in
-                    ("file", "size", "sha256", "url")}, "files": files,
-                    "release": f"https://github.com/{os.environ['LAB']}/releases/tag/{tag}",
-                    "uploaded": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime())}
-          Path("out/release/latest.json").write_text(json.dumps(latest, indent=2) + "\n")
-          print(json.dumps(latest, indent=2))
-          PY
-          cp tools/hub_README.md out/README.md && cp tools/hf_config.json out/config.json
-      - name: Upload to Hugging Face
+      - name: latest.json and the repo's README; the older bundles go
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           TAG: ${{ inputs.tag }}
         run: |
           python - <<'PY'
-          import os
-          from huggingface_hub import HfApi
-          api = HfApi(token=os.environ["HF_TOKEN"])
-          version = os.environ["TAG"].removeprefix("v")
-          info = api.upload_folder(
-              folder_path="out", repo_id=os.environ["HF_REPO"], repo_type="model",
-              commit_message=f"easydetect lab {version}: offline Windows bundles",
-              # the previous version's bundles go; this one's are uploaded at the same time
-              delete_patterns=["release/easydetect-lab-*"],
-          )
-          print(info)
+          import json, os, time
+          from huggingface_hub import (HfApi, CommitOperationAdd, CommitOperationDelete,
+                                       hf_hub_download)
+          token = os.environ["HF_TOKEN"]
+          api = HfApi(token=token)
+          repo, tag = os.environ["HF_REPO"], os.environ["TAG"]
+          version = tag.removeprefix("v")
+          base = f"https://huggingface.co/{repo}/resolve/main/"
+          names = [f"release/easydetect-lab-{version}-offline-win64{s}.zip"
+                   for s in ("", "-intel-gpu")]
+          sizes = {p.path: p.size for p in api.get_paths_info(repo, names)}
+          files = []
+          for variant, name in zip(("cpu", "intel-gpu"), names):
+              assert name in sizes, f"{name} is not on the hub"
+              sha = open(hf_hub_download(repo, name + ".sha256", token=token)).read().split()[0]
+              files.append({"variant": variant, "file": name, "size": sizes[name],
+                            "sha256": sha, "url": base + name + "?download=true"})
+          latest = {"name": "easydetect-lab", "version": version,
+                    **{k: files[0][k] for k in ("file", "size", "sha256", "url")},
+                    "files": files,
+                    "release": f"https://github.com/{os.environ['LAB']}/releases/tag/{tag}",
+                    "uploaded": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime())}
+          print(json.dumps(latest, indent=2))
+          ops = [CommitOperationAdd("release/latest.json",
+                                    (json.dumps(latest, indent=2) + "\n").encode()),
+                 CommitOperationAdd("README.md", "tools/hub_README.md"),
+                 CommitOperationAdd("config.json", "tools/hf_config.json")]
+          # the previous version's bundles: everything in release/ but this one's
+          ops += [CommitOperationDelete(f) for f in api.list_repo_files(repo)
+                  if f.startswith("release/easydetect-lab-")
+                  and not f.startswith(f"release/easydetect-lab-{version}-")]
+          print(api.create_commit(repo, ops, commit_message=f"easydetect lab {version}: latest.json"))
           PY
       - name: Check what users will download
-        env:
-          TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
           latest="https://huggingface.co/${HF_REPO}/resolve/main/release/latest.json"

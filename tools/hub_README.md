@@ -192,8 +192,7 @@ double-click `start-lab-offline.bat`. Python, PyTorch and the weights are inside
 | `easydetect-lab-<version>-offline-win64-intel-gpu.zip` | Core Ultra and Arc: trains on the Intel GPU |
 
 Each comes with its `.sha256`; [`release/latest.json`](./release/latest.json)
-names the newest version. The same zips are on the
-[lab's GitHub releases](https://github.com/themakerrobot/easydetect-lab/releases).
+names the newest version.
 
 ## Layout
 

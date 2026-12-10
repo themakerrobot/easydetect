@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.8
+
+- A mask model's result with nothing found sums up and prints as empty (it raised
+  `ValueError` from `Masks.area`).
+
 ## 0.8.7
 
 - A classifier's 8-bit export calibrates each tensor to its 99.99th percentile, not its

@@ -35,3 +35,13 @@ def test_an_empty_tracked_frame_still_has_ids():
     assert boxes.is_track and boxes.id.tolist() == []
     assert Boxes(np.zeros((0, 6), np.float32), (10, 10)).id is None
     assert Boxes(np.zeros(0, np.float32), (10, 10)).data.shape == (0, 6)
+
+
+def test_a_frame_with_no_masks_sums_up_empty():
+    """A mask model that finds nothing (the lab's predict asks for its summary)."""
+    for empty in (np.zeros((0, 8, 8), bool), np.zeros(0, bool)):
+        masks = Masks(empty)
+        assert masks.area.shape == (0,) and masks.xy == []
+        r = Results(np.zeros((8, 8, 3), np.uint8), boxes=np.zeros((0, 6), np.float32),
+                    masks=empty)
+        assert r.summary() == []

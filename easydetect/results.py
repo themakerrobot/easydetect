@@ -131,6 +131,8 @@ class Masks:
     @property
     def area(self) -> np.ndarray:
         """Pixels inside each mask."""
+        if not len(self.data):          # no masks: numpy cannot infer the -1 of nothing
+            return np.zeros(0, np.int64)
         return self.data.reshape(len(self.data), -1).sum(1)
 
     def __repr__(self) -> str:

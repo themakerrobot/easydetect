@@ -401,6 +401,68 @@ def refresh_cls_int8(repo: str, stage: Path, hub_root: str, dry_run: bool,
     return 0
 
 
+def add_int8(repo: str, stage: Path, roots: dict, key: str, limit: int | None,
+             dry_run: bool) -> int:
+    """An 8-bit file for one published detector above 320 px (build() makes them
+    at 320 and below only): calibrated as build() does on 100 train pictures,
+    its threshold picked and its mAP scored on the CPU; the file, model.json,
+    the list and the pages in one commit."""
+    import argparse
+
+    from huggingface_hub import CommitOperationAdd, HfApi, hf_hub_download
+
+    sys.path.insert(0, str(HERE))
+    from long_run import _hub_data
+    from pi_kit import ort_int8, score
+    from pibo_conf import pick
+
+    from easydetect.data.dataset import DetDataset
+    from easydetect.exporter import embed_metadata
+
+    index = json.loads(Path(hf_hub_download(repo, "index.json", force_download=True)).read_text())
+    m = index.get(key)
+    if m is None or m.get("task", "detect") != "detect":
+        raise SystemExit(f"{key}: no detector of that name on {repo}")
+    dataset = key.split("/", 1)[0]
+    data, scored = _hub_data(argparse.Namespace(**roots), dataset)
+    data, score_data = str(data), str(scored or data)
+    size = int(m["imgsz"])
+    onnx_name = next(f for f in m["files"] if f.endswith(".onnx") and "-int8" not in f)
+    name = onnx_name[:-len(".onnx")]
+    work = stage / key
+    work.mkdir(parents=True, exist_ok=True)
+    onnx = Path(hf_hub_download(repo, f"{key}/{onnx_name}"))
+    calib = DetDataset(data, "train", size, augment=False).files
+    calib = calib[:: max(1, len(calib) // 100)][:100]
+    int8 = ort_int8(onnx, work / f"{name}-int8.onnx", calib, size, parts=("",),
+                    percentile=0.9999, skip=("stem",))
+    conf8, table8 = pick(int8, data, limit)
+    embed_metadata(int8, {"easydetect.conf": f"{conf8:.2f}"})
+    box8 = score(int8, score_data, limit, backend="onnxruntime")["map_official"]
+    print(f"{key}: 8-bit mAP50-95 {box8:.4f} (float {m.get('score')}), threshold {conf8:.2f}",
+          flush=True)
+    m.update(score_int8=box8, map50_95_int8=box8, conf_int8=round(conf8, 2),
+             at_conf_int8=at_conf(table8, conf8),
+             files=[*[f for f in m["files"] if f != int8.name], int8.name])
+    ops = [CommitOperationAdd(f"{key}/{int8.name}", str(int8)),
+           CommitOperationAdd(f"{key}/model.json",
+                              json.dumps(m, ensure_ascii=False, indent=2).encode())]
+    with _publishing(stage):
+        fresh = json.loads(Path(hf_hub_download(repo, "index.json",
+                                                force_download=True)).read_text())
+        fresh[key] = m
+        _fill_categories(fresh)
+        ops += [CommitOperationAdd("index.json", json.dumps(fresh, ensure_ascii=False,
+                                                            indent=2).encode()),
+                CommitOperationAdd("README.md", front_readme(fresh, repo).encode()),
+                CommitOperationAdd(f"{dataset}/README.md",
+                                   dataset_readme(dataset, fresh).encode())]
+        if not dry_run:
+            HfApi().create_commit(repo, ops, commit_message=f"{key}: 8-bit file")
+    print(f"{key}-int8" + (" (dry run)" if dry_run else " published"))
+    return 0
+
+
 def revert_cls_int8(repo: str, stage: Path, datasets: list[str], dry_run: bool) -> int:
     """These datasets' classifier 8-bit files and scores as they were before the
     last percentile remake (the commit before it, from the repo's history)."""
@@ -1187,6 +1249,9 @@ def main() -> int:
                         "dataset in the repo (e.g. ed-s-640 for an ed-l)")
     parser.add_argument("--refresh-cls-int8", action="store_true",
                         help="make every classifier's 8-bit file again (percentile calibration)")
+    parser.add_argument("--add-int8", metavar="KEY",
+                        help="an 8-bit file for one published detector above 320 px, "
+                             "e.g. quickdraw-det/ed-s-640")
     parser.add_argument("--revert-cls-int8", nargs="+", metavar="DATASET",
                         help="put these classifiers' 8-bit files back as before the remake")
     parser.add_argument("--refresh-cls-samples", action="store_true",
@@ -1198,6 +1263,11 @@ def main() -> int:
     if args.refresh_cls_int8:
         return refresh_cls_int8(args.repo, Path(args.stage).expanduser(), args.hub_root,
                                 args.dry_run, only=args.dataset)
+    if args.add_int8:
+        roots = {"hub_root": args.hub_root, "coco": args.coco, "openimages": args.openimages,
+                 "bench_root": args.bench_root}
+        return add_int8(args.repo, Path(args.stage).expanduser(), roots, args.add_int8,
+                        args.limit, args.dry_run)
     if args.revert_cls_int8:
         return revert_cls_int8(args.repo, Path(args.stage).expanduser(), args.revert_cls_int8,
                                args.dry_run)

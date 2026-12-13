@@ -264,11 +264,36 @@ def cache_dir() -> Path:
     return root
 
 
+#: answers that mean "not now" rather than "no": asked again after a wait
+_RETRY = (429, 500, 502, 503, 504)
+
+
+def _urlopen(open_, request, timeout: float, tries: int = 4):
+    """``open_(request)``, asked again after a wait (the server's Retry-After,
+    else 2, 4, 8 s) while it answers busy: Hugging Face turns a shared address
+    away with 429 for a moment (a Colab machine, a classroom behind one IP)."""
+    import time
+
+    for attempt in range(tries):
+        try:
+            return open_(request, timeout=timeout)
+        except urllib.error.HTTPError as exc:
+            if exc.code not in _RETRY or attempt == tries - 1:
+                raise
+            try:
+                wait = float(exc.headers.get("Retry-After"))
+            except (AttributeError, TypeError, ValueError):
+                wait = 2.0 * 2 ** attempt
+            exc.close()
+            time.sleep(min(max(wait, 0.0), 30.0))
+    raise AssertionError("unreachable")
+
+
 def read_url_bytes(url: str, timeout: float = _TIMEOUT) -> bytes:
     """Fetch a URL into memory (used for image URLs as well as weights)."""
     request = urllib.request.Request(url, headers={"User-Agent": "easydetect"})
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with _urlopen(urllib.request.urlopen, request, timeout) as response:
             return response.read()
     except urllib.error.URLError as exc:
         raise DownloadError(f"could not fetch {url}: {exc}") from exc
@@ -336,7 +361,7 @@ def download(url: str, dest: Path, progress: bool = True, count: bool = True) ->
 
     opener = urllib.request.build_opener(_Remember)
     try:
-        with opener.open(request, timeout=_TIMEOUT) as response, open(tmp, "wb") as out:
+        with _urlopen(opener.open, request, _TIMEOUT) as response, open(tmp, "wb") as out:
             total = int(response.headers.get("Content-Length") or 0)
             tag = linked.get("etag") or response.headers.get("X-Linked-Etag") or ""
             expected = re.fullmatch(r'(?:W/)?"?([0-9a-f]{64})"?', tag.strip())

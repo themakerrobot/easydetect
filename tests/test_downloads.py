@@ -257,3 +257,60 @@ def test_a_load_is_counted_once(monkeypatch, tmp_path):
     name = downloads.resolve_hf("hf:leeyunjai/easydetect-hub")
     downloads.download_hub(name)
     assert len(pings) == 1                                 # the config read was the count
+
+
+def test_a_busy_server_is_asked_again(monkeypatch):
+    """429 (Hugging Face turning a shared address away for a moment) and 5xx
+    are waited out; 404 is not."""
+    import io
+    import time
+    import urllib.error
+    import urllib.request
+
+    waits, calls = [], []
+    monkeypatch.setattr(time, "sleep", waits.append)
+
+    def busy_twice(request, timeout=None):
+        calls.append(request.full_url)
+        if len(calls) <= 2:
+            raise urllib.error.HTTPError(request.full_url, 429 if len(calls) == 1 else 503,
+                                         "busy", {"Retry-After": "1"} if len(calls) == 1 else {},
+                                         io.BytesIO())
+        return io.BytesIO(b"picture")
+
+    monkeypatch.setattr(urllib.request, "urlopen", busy_twice)
+    assert downloads.read_url_bytes("https://example.com/p.jpg") == b"picture"
+    assert len(calls) == 3 and waits == [1.0, 4.0]
+
+    def missing(request, timeout=None):
+        calls.append(request.full_url)
+        raise urllib.error.HTTPError(request.full_url, 404, "missing", {}, io.BytesIO())
+
+    calls.clear()
+    monkeypatch.setattr(urllib.request, "urlopen", missing)
+    with pytest.raises(DownloadError, match="404"):
+        downloads.read_url_bytes("https://example.com/p.jpg")
+    assert len(calls) == 1
+
+
+def test_a_file_download_waits_out_a_busy_server(monkeypatch, tmp_path):
+    import io
+    import time
+    import urllib.error
+    import urllib.request
+
+    monkeypatch.setattr(time, "sleep", lambda s: None)
+    tries = []
+
+    class Opener:
+        def open(self, request, timeout=None):
+            tries.append(1)
+            if len(tries) == 1:
+                raise urllib.error.HTTPError(request.full_url, 429, "busy", {}, io.BytesIO())
+            body = io.BytesIO(b"weights")
+            body.headers = {"Content-Length": "7"}
+            return body
+
+    monkeypatch.setattr(urllib.request, "build_opener", lambda *a: Opener())
+    out = downloads.download("https://example.com/m.bin", tmp_path / "m.bin", count=False)
+    assert out.read_bytes() == b"weights" and len(tries) == 2

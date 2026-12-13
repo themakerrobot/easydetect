@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.9
+
+- A server that answers busy (429, or 500/502/503/504) is asked again after a wait, for
+  a picture's web address and for a model file: Hugging Face turns a shared address
+  (Colab, a classroom) away for a moment.
+
 ## 0.8.8
 
 - A mask model's result with nothing found sums up and prints as empty (it raised

@@ -108,7 +108,7 @@ def _pack(drawings: list[list], recognised: list[bool]) -> dict:
     n = 0
     for strokes in drawings:
         for xs, ys in strokes:
-            pts.extend(zip(xs, ys))
+            pts.extend(zip(xs, ys, strict=False))
             n += len(xs)
             stroke_ends.append(n)
         drawing_ends.append(len(stroke_ends))
@@ -159,7 +159,8 @@ class Drawings:
 
     def __init__(self, path: Path):
         z = np.load(path)
-        self.pts, self.stroke_ends, self.drawing_ends = z["pts"], z["stroke_ends"], z["drawing_ends"]
+        self.pts, self.stroke_ends = z["pts"], z["stroke_ends"]
+        self.drawing_ends = z["drawing_ends"]
         ok = z["recognised"]
         index = np.arange(len(ok))
         val = (index >= VAL_AT) & (index < VAL_AT + VAL_COUNT)

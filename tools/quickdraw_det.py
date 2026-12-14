@@ -3,8 +3,9 @@
 """Quick, Draw! drawings placed several to a canvas, with their boxes: a
 detection set made from a classification one (easydetect-hub's quickdraw-det).
 
-    python tools/quickdraw_det.py                         # ~/datasets/hub/quickdraw-det
-    python tools/quickdraw_det.py --preview 12            # and 12 pictures with their boxes
+    python tools/quickdraw_det.py                    # all 345: ~/datasets/hub/quickdraw-det
+    python tools/quickdraw_det.py --set quickdraw-det-100  # the classroom's 100
+    python tools/quickdraw_det.py --preview 12       # and 12 pictures with their boxes
     python tools/quickdraw_det.py --out /tmp/qd --train 200 --val 40 --classes cat sun
 
 The drawings are the simplified strokes of The Quick, Draw! Dataset (Google,
@@ -12,8 +13,9 @@ CC BY 4.0), drawn again at the size each needs, so a drawing a fifth of the
 canvas wide has the same clean lines as one that fills it (the 28 x 28
 bitmaps the classifier learnt from would only blur when made larger).
 
-* classes: the classroom's 100 (``QUICKDRAW_100`` in hub_cls.py), in the same
-  order as the hub's quickdraw-100 classifier (sorted)
+* classes: quickdraw-det, all 345 (as the hub's quickdraw classifier);
+  quickdraw-det-100, the classroom's 100 (``QUICKDRAW_100`` in hub_cls.py, as
+  quickdraw-100); sorted, the classifiers' order
 * drawings: the first ``RAW_PER_CLASS`` of each class's file, those the game
   recognised; drawings 2,001 to 2,200 of each (the classifier's val split)
   only on val canvases, the rest only on train ones
@@ -52,7 +54,8 @@ STROKES = "https://storage.googleapis.com/quickdraw_dataset/full/simplified/"
 RAW_PER_CLASS = 3400
 VAL_AT, VAL_COUNT = 2000, 200
 CANVAS = 640
-TRAIN, VAL = 50_000, 2_000
+#: the sets: (train canvases, val canvases), about 1,600 drawings a class to learn from
+SETS = {"quickdraw-det": (170_000, 6_000), "quickdraw-det-100": (50_000, 2_000)}
 CHUNK = 1000
 #: drawings a canvas, and how often: (count, weight)
 COUNTS = [(0, 2), (1, 10), (2, 18), (3, 24), (4, 20), (5, 15), (6, 11)]
@@ -66,14 +69,20 @@ OVERLAP = 0.04       # of the smaller box, at most, covered by another drawing
 SEED = 20261206
 
 
-def class_names(only: list[str] | None = None) -> list[str]:
-    from hub_cls import QUICKDRAW_100
+def class_names(name: str = "quickdraw-det", only: list[str] | None = None) -> list[str]:
+    """The set's classes, sorted: all 345 (Quick, Draw!'s categories.txt) or the 100."""
+    from hub_cls import QUICKDRAW_100, QUICKDRAW_NAMES
 
-    names = sorted(QUICKDRAW_100)
+    if name == "quickdraw-det-100":
+        names = sorted(QUICKDRAW_100)
+    else:
+        with urllib.request.urlopen(QUICKDRAW_NAMES, timeout=60) as r:
+            names = sorted(n.strip() for n in r.read().decode().splitlines() if n.strip())
+        assert len(names) == 345, len(names)
     if only:
         missing = [n for n in only if n not in names]
         if missing:
-            raise SystemExit(f"not among the 100: {', '.join(missing)}")
+            raise SystemExit(f"not in {name}: {', '.join(missing)}")
         names = sorted(only)
     return names
 
@@ -278,10 +287,12 @@ def _chunk(job) -> int:
 _SETS: list[Drawings] = []
 
 
-def make(folder: str | Path, train: int = TRAIN, val: int = VAL, only: list[str] | None = None,
+def make(folder: str | Path, name: str = "quickdraw-det", train: int | None = None,
+         val: int | None = None, only: list[str] | None = None,
          workers: int | None = None) -> Path:
-    """The set under ``folder``: ``images``, ``labels``, ``data.yaml`` (as hub_data.py lays
-    every dataset out), made only once."""
+    """The set ``name`` under ``folder``: ``images``, ``labels``, ``data.yaml`` (as
+    hub_data.py lays every dataset out), made only once; a finished set of other
+    classes there (the 100, where the 345 go) is refused, not trained on."""
     from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
     from hub_data import Layout
@@ -291,9 +302,17 @@ def make(folder: str | Path, train: int = TRAIN, val: int = VAL, only: list[str]
 
     workers = workers or min(16, os.cpu_count() or 4)
     folder = Path(folder).expanduser()
+    names = class_names(name, only)
+    train, val = train or SETS[name][0], val or SETS[name][1]
     if (folder / ".ready").exists():
+        import yaml
+
+        made = yaml.safe_load((folder / "data.yaml").read_text())["names"]
+        made = list(made.values()) if isinstance(made, dict) else list(made)
+        if made != names:
+            raise SystemExit(f"{folder} holds {len(made)} other classes, not {name}'s "
+                             f"{len(names)}: move it aside first")
         return folder / "data.yaml"
-    names = class_names(only)
     (folder / "chunks").mkdir(parents=True, exist_ok=True)
     with ThreadPoolExecutor(min(16, workers)) as pool:
         paths = list(pool.map(lambda n: fetch_class(n, folder), names))
@@ -340,14 +359,17 @@ def preview(folder: Path, count: int) -> Path:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--out", default="~/datasets/hub/quickdraw-det")
-    parser.add_argument("--train", type=int, default=TRAIN, help="train canvases")
-    parser.add_argument("--val", type=int, default=VAL, help="val canvases")
-    parser.add_argument("--classes", nargs="*", help="these of the 100 only (a quick try)")
+    parser.add_argument("--set", default="quickdraw-det", choices=list(SETS),
+                        help="quickdraw-det: all 345; quickdraw-det-100: the classroom's 100")
+    parser.add_argument("--out", help="default: ~/datasets/hub/<set>")
+    parser.add_argument("--train", type=int, help="train canvases (default: the set's)")
+    parser.add_argument("--val", type=int, help="val canvases (default: the set's)")
+    parser.add_argument("--classes", nargs="*", help="these of the set only (a quick try)")
     parser.add_argument("--workers", type=int, help="processes (default: the CPUs, at most 16)")
     parser.add_argument("--preview", type=int, default=0, help="val canvases drawn with boxes")
     args = parser.parse_args()
-    data = make(args.out, args.train, args.val, args.classes, args.workers)
+    data = make(args.out or f"~/datasets/hub/{args.set}", args.set, args.train, args.val,
+                args.classes, args.workers)
     print(data)
     if args.preview:
         print(preview(data.parent, args.preview))

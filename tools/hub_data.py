@@ -1963,10 +1963,17 @@ def rf100(name: str, root: Path) -> tuple[Path, Path]:
 
 def quickdraw_det(folder: Path) -> Path:
     """Quick, Draw! drawings (Google, CC BY 4.0) several to a canvas, with their
-    boxes: made here, not downloaded (tools/quickdraw_det.py)."""
+    boxes, all 345 things: made here, not downloaded (tools/quickdraw_det.py)."""
     from quickdraw_det import make
 
-    return make(folder)
+    return make(folder, "quickdraw-det")
+
+
+def quickdraw_det_100(folder: Path) -> Path:
+    """quickdraw-det with the classroom's 100 things (quickdraw-100's)."""
+    from quickdraw_det import make
+
+    return make(folder, "quickdraw-det-100")
 
 
 MAKERS = {"bccd": bccd, "plantdoc": plantdoc, "gwhd": gwhd, "taco": taco,
@@ -1980,7 +1987,7 @@ MAKERS = {"bccd": bccd, "plantdoc": plantdoc, "gwhd": gwhd, "taco": taco,
           "channel-islands": channel_islands, "island-conservation": island_conservation,
           "publaynet": publaynet, "oxford-pets": oxford_pets, "caucafall": caucafall,
           "d-fire": d_fire, "textocr": textocr, "pyro-sdis": pyro_sdis,
-          "quickdraw-det": quickdraw_det}
+          "quickdraw-det": quickdraw_det, "quickdraw-det-100": quickdraw_det_100}
 
 
 #: what a prefetch fetches, in two lanes at once: the quick ones (training

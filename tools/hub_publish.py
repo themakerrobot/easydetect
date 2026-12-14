@@ -401,6 +401,57 @@ def refresh_cls_int8(repo: str, stage: Path, hub_root: str, dry_run: bool,
     return 0
 
 
+def rename_dataset(repo: str, stage: Path, old: str, new: str, dry_run: bool) -> int:
+    """A dataset's folder on the hub given a new name, its models unchanged: each
+    file named after the dataset renamed with it (``<old>-ed-s-640.onnx`` ->
+    ``<new>-ed-s-640.onnx``), model.json, the list and the pages; the old folder
+    removed; one commit."""
+    from hub_datasets import DATASETS
+    from huggingface_hub import CommitOperationAdd, CommitOperationDelete, HfApi, hf_hub_download
+
+    if new not in DATASETS:
+        raise SystemExit(f"{new}: not in hub_datasets.py; add it there first")
+    index = json.loads(Path(hf_hub_download(repo, "index.json", force_download=True)).read_text())
+    keys = sorted(k for k in index if k.split("/", 1)[0] == old)
+    if not keys:
+        raise SystemExit(f"{old}: no models on {repo}")
+    if any(k.split("/", 1)[0] == new for k in index):
+        raise SystemExit(f"{new}: on {repo} already")
+
+    def renamed(f: str) -> str:
+        return new + f[len(old):] if f.startswith(f"{old}-") else f
+
+    ops = []
+    for key in keys:
+        variant = key.split("/", 1)[1]
+        m = index.pop(key)
+        for f in m["files"]:
+            ops.append(CommitOperationAdd(f"{new}/{variant}/{renamed(f)}",
+                                          hf_hub_download(repo, f"{key}/{f}")))
+        m["files"] = [renamed(f) for f in m["files"]]
+        ops.append(CommitOperationAdd(f"{new}/{variant}/model.json",
+                                      json.dumps(m, ensure_ascii=False, indent=2).encode()))
+        index[f"{new}/{variant}"] = m
+        print(f"{key} -> {new}/{variant}", flush=True)
+    ops.append(CommitOperationAdd(f"{new}/thumb.jpg", hf_hub_download(repo, f"{old}/thumb.jpg")))
+    with _publishing(stage):
+        fresh = json.loads(Path(hf_hub_download(repo, "index.json",
+                                                force_download=True)).read_text())
+        for key in keys:
+            fresh.pop(key, None)
+        fresh.update({k: v for k, v in index.items() if k.split("/", 1)[0] == new})
+        _fill_categories(fresh)
+        ops += [CommitOperationAdd("index.json", json.dumps(fresh, ensure_ascii=False,
+                                                            indent=2).encode()),
+                CommitOperationAdd("README.md", front_readme(fresh, repo).encode()),
+                CommitOperationAdd(f"{new}/README.md", dataset_readme(new, fresh).encode()),
+                CommitOperationDelete(f"{old}/", is_folder=True)]
+        if not dry_run:
+            HfApi().create_commit(repo, ops, commit_message=f"{old} is now {new}")
+    print(f"{len(keys)} models: {old} -> {new}" + (" (dry run)" if dry_run else ""))
+    return 0
+
+
 def revert_cls_int8(repo: str, stage: Path, datasets: list[str], dry_run: bool) -> int:
     """These datasets' classifier 8-bit files and scores as they were before the
     last percentile remake (the commit before it, from the repo's history)."""
@@ -714,9 +765,11 @@ def front_readme(index: dict, repo: str = REPO) -> str:
            "  browser and it names it as you draw (or all 345 with `quickdraw`)."]
           if any(k.startswith("quickdraw-100/") for k in index) else []),
         *([f"- **Draw several, it finds each.** [Quick, Draw! on a canvas]({SITE}try.html#"
-           "quickdraw-det/ed-s-640): the same 100 things as a detector; draw a few on one",
-           "  page and it boxes and names every one."]
-          if any(k.startswith("quickdraw-det/") for k in index) else []),
+           "quickdraw-det-100/ed-s-640): the same 100 things as a detector; draw a few on one",
+           "  page and it boxes and names every one"
+           + (" (or all 345 with `quickdraw-det`)." if any(k.startswith("quickdraw-det/")
+                                                        for k in index) else ".")]
+          if any(k.startswith("quickdraw-det-100/") for k in index) else []),
         "- **The size you need.** 320 px with an 8-bit file for small devices, 640 px for",
         "  accuracy, and ed-l 640 for a GPU where it scores higher than ed-s.",
         f"- **{datasets} datasets, {len(order)} kinds of work:** "
@@ -1187,6 +1240,9 @@ def main() -> int:
                         "dataset in the repo (e.g. ed-s-640 for an ed-l)")
     parser.add_argument("--refresh-cls-int8", action="store_true",
                         help="make every classifier's 8-bit file again (percentile calibration)")
+    parser.add_argument("--rename-dataset", nargs=2, metavar=("OLD", "NEW"),
+                        help="a dataset's folder on the hub given a new name, its models "
+                             "unchanged")
     parser.add_argument("--revert-cls-int8", nargs="+", metavar="DATASET",
                         help="put these classifiers' 8-bit files back as before the remake")
     parser.add_argument("--refresh-cls-samples", action="store_true",
@@ -1198,6 +1254,9 @@ def main() -> int:
     if args.refresh_cls_int8:
         return refresh_cls_int8(args.repo, Path(args.stage).expanduser(), args.hub_root,
                                 args.dry_run, only=args.dataset)
+    if args.rename_dataset:
+        return rename_dataset(args.repo, Path(args.stage).expanduser(), *args.rename_dataset,
+                              args.dry_run)
     if args.revert_cls_int8:
         return revert_cls_int8(args.repo, Path(args.stage).expanduser(), args.revert_cls_int8,
                                args.dry_run)

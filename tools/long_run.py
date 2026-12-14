@@ -271,7 +271,8 @@ HUB_ORDER = ["coco", "bccd", "construction-ppe", "taco", "plantdoc", "gwhd",
              # added after the first run (hub_data.py --new fetches them beside it)
              "ap10k", "fashionpedia", "izembek", "fathomnet", *HUB_MORE, *RF100VL_SETS,
              # made, not downloaded: Quick, Draw! drawings several to a canvas
-             "quickdraw-det"]
+             # (all 345 things, and the classroom's 100)
+             "quickdraw-det", "quickdraw-det-100"]
 #: a training still improving at its last epochs goes on this much longer, once
 HUB_EXTEND = 1.5
 #: epochs and patience where the picture count does not decide them
@@ -279,11 +280,13 @@ HUB_FIXED = {"openimages": (10, 3), "lvis": (24, 6)}
 HUB = [(f"hub-{_k}-{_size}", ["hub", _k, str(_size)],
         {"openimages": ["oi-data"] + (["oi-s320"] if _size == 320 else []),
          "lvis": ["coco-data"], "coco": ["coco-data"],
-         "quickdraw-det": ["hub-quickdraw-det-data"]}.get(_k, []))
+         "quickdraw-det": ["hub-quickdraw-det-data"],
+         "quickdraw-det-100": ["hub-quickdraw-det-100-data"]}.get(_k, []))
        for _k in HUB_ORDER for _size in (320, 640)]
 #: a hub dataset made here rather than downloaded, as a step of its own
-#: (tools/quickdraw_det.py: its strokes fetched, then 52,000 canvases drawn)
-HUB_MADE = [("hub-quickdraw-det-data", ["hub-data", "quickdraw-det"], [])]
+#: (tools/quickdraw_det.py: its strokes fetched, then its canvases drawn)
+HUB_MADE = [("hub-quickdraw-det-data", ["hub-data", "quickdraw-det"], []),
+            ("hub-quickdraw-det-100-data", ["hub-data", "quickdraw-det-100"], [])]
 
 #: the hub's mask and keypoint models (tools/hub_tasks.py): the dataset's
 #: detector with MobileSAM's decoder fine-tuned on its masks, or with the COCO

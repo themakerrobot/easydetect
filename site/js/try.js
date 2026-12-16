@@ -391,6 +391,11 @@ async function flipCamera() {
 
 /* datasets drawn by hand: "light" lines on black (MNIST's way), "dark" on white */
 const DRAW = { quickdraw: "dark", "quickdraw-100": "dark", "quickdraw-det": "dark", "quickdraw-det-100": "dark", mnist: "light", kmnist: "light", "rf100-number-ops": "dark" };
+/* classifiers taught on 28 x 28 pictures blown up to 224: they know soft,
+   blurred lines, and a pen's sharp ones fool them (MNIST 0.78 -> 0.99,
+   KMNIST 0.30 -> 0.89, Quick, Draw! 0.24 -> 0.83 drawn on a pad), so the
+   drawing is shrunk to that size and blown up again the same way */
+const SMALL = { quickdraw: 28, "quickdraw-100": 28, mnist: 28, kmnist: 28 };
 /* the pad is drawn at 640 px so it looks sharp; the model reads it at its own
    input size (224 for a classifier, 320 or 640 for a detector), scaled down
    smoothly, the way its training pictures were */
@@ -464,6 +469,11 @@ function padInput() {
   g.fillStyle = light ? "#000" : "#fff"; g.fillRect(0, 0, N, N); g.imageSmoothingQuality = "high";
   const w = (x1 - x0 + 2) * k, h = (y1 - y0 + 2) * k;
   g.drawImage(ink, x0 - 1, y0 - 1, x1 - x0 + 2, y1 - y0 + 2, (N - w) / 2, (N - h) / 2, w, h);
+  const s = S.src === "hub" && SMALL[S.ds];
+  if (!s) return c;
+  const t = Object.assign(document.createElement("canvas"), { width: s, height: s }); const tg = t.getContext("2d");
+  tg.imageSmoothingQuality = "high"; tg.drawImage(c, 0, 0, s, s);
+  g.imageSmoothingQuality = "low"; g.drawImage(t, 0, 0, N, N);
   return c;
 }
 async function padRun() {

@@ -315,6 +315,10 @@ HUB_TASKS = [
 from hub_cls import ALL as HUB_CLS  # noqa: E402
 
 HUB_CLASSIFY = [(f"hub-cls-{_k}", ["hub-cls", _k], []) for _k in HUB_CLS]
+#: ed-l classifiers beside ed-s's, published only where they score higher:
+#: Quick, Draw!'s 345 things (ed-s top-1 0.79). Named hubl-cls-*.
+HUB_CLS_L = ["quickdraw"]
+HUB_CLASSIFY_L = [(f"hubl-cls-{_k}", ["hub-cls", _k, "l"], []) for _k in HUB_CLS_L]
 
 #: ed-l at 640 for GPUs, beside each dataset's ed-s: the datasets with the most
 #: pictures (where a larger model gains most), smallest first so they come up
@@ -325,7 +329,9 @@ HUB_L = ["coco", "construction-ppe", "taco", "pped", "gwhd", "loco", "boxes-on-b
          "rf100-coins-1apki", "rf100-uno-deck", "rf100-brain-tumor-m2pbp", "ap10k", "ena24",
          "rf100-paper-parts", "fashionpedia", "rf100-fish-market-ggjso", "everwatch",
          "noaa-psnf", "armbench", "publaynet", "island-conservation", "caltech-camera-traps",
-         "fathomnet", "doclaynet"]
+         "fathomnet", "doclaynet",
+         # Quick, Draw!'s 345 things, many alike: where ed-s stops at 0.81
+         "quickdraw-det"]
 HUB_LARGE = [(f"hubl-{_k}-640", ["hub", _k, "640", "l"], [f"hub-{_k}-640"]) for _k in HUB_L]
 
 
@@ -343,7 +349,7 @@ def _after_needs(steps: list, extra: list) -> list:
 #: run only when named (--only): set aside for later, not part of a plain run
 ON_DEMAND = (RF100 + DEIM + OPENIMAGES + PIBO_KD + LAB_FORM + HUB_MADE
              + _after_needs(HUB, HUB_TASKS)
-             + HUB_LARGE + HUB_CLASSIFY)
+             + HUB_LARGE + HUB_CLASSIFY + HUB_CLASSIFY_L)
 
 
 def known_steps() -> list[tuple[str, list[str], list[str]]]:
@@ -944,9 +950,10 @@ def step_hub_seg_train(root: Path, args, key: str) -> None:
           "--root", args.hub_root, "--coco", args.coco])
 
 
-def step_hub_cls(root: Path, args, key: str) -> None:
+def step_hub_cls(root: Path, args, key: str, variant: str = "s") -> None:
     """A classifier of ``key``'s objects (its boxes cut out; MNIST as it is),
-    ed-s at 224 px, published as <key>/ed-s-224-cls."""
+    ed-s at 224 px, published as <key>/ed-s-224-cls; ``variant`` "l": ed-l's
+    backbone, as <key>/ed-l-224-cls, only if it scores above ed-s's."""
     from hub_cls import IDX_SETS, NATIVE, NO_FLIP, crops, native
 
     from easydetect import Classifier
@@ -959,19 +966,20 @@ def step_hub_cls(root: Path, args, key: str) -> None:
         detect = (Path(args.coco).expanduser() / "data.yaml" if key == "coco"
                   else _hub_data(args, key)[0])
         data = crops(detect, hub_root / f"{key}-cls", workers=args.workers)
-    run = root / "hub" / f"{key}-cls"
+    run = root / "hub" / (f"{key}-cls" if variant == "s" else f"{key}-cls-{variant}")
     if not (run / "finished").exists():
         pictures = len(scan_folder(data)[1]["train"])
         epochs = HUB_CLS_EPOCHS.get(key) or (5 if pictures > 5_000_000
                                              else 10 if pictures > 20000 else 40)
-        Classifier("ed-s").train(data, epochs=epochs, imgsz=224, batch=128, patience=8,
+        Classifier(f"ed-{variant}").train(data, epochs=epochs, imgsz=224, batch=128, patience=8,
                                  project=run.parent, name=run.name, workers=args.workers,
                                  fliplr=0.0 if key in NO_FLIP else 0.5,
                                  resume=(run / "last.pt").exists())
         (run / "finished").touch()
     _run([PY, "-u", str(HERE / "hub_publish.py"), "--weights", str(run / "best.pt"),
           "--data", str(data), "--dataset", key, "--size", "224", "--task", "classify",
-          "--stage", str(root / "hub-stage")])
+          "--stage", str(root / "hub-stage"),
+          *(["--beat", "ed-s-224"] if variant != "s" else [])])
 
 
 def step_hub_task(root: Path, args, task: str, key: str, size: str) -> None:

@@ -269,9 +269,9 @@ def build(weights: Path, data: str, folder: Path, size: int, limit: int | None,
         "model": f"ed-{ckpt.get('variant', 's')}", "imgsz": size, "files": files,
         "classes": {int(k): v for k, v in names.items()}, "conf": round(conf, 2),
         "task": task, "metric": TASKS[task][2],
-        # ed-s, where it started, is Apache-2.0; trained on the dataset, the
-        # model follows the dataset's terms ("license" above)
-        "base": "ed-s", "base_license": "Apache-2.0",
+        # the package's own ed-s (or ed-l), where it started, is Apache-2.0; trained on
+        # the dataset, the model follows the dataset's terms ("license" above)
+        "base": f"ed-{ckpt.get('variant', 's')}", "base_license": "Apache-2.0",
         "built_from": BUILT_FROM + BUILT_FROM_TASK.get(task, []),
         "score": task_scores.get("onnx", box), "score_int8": task_scores.get("int8", box8),
         # the detector's own boxes, whatever the task
@@ -574,7 +574,8 @@ def build_cls(weights: Path, data: str, folder: Path) -> dict:
         "model": f"ed-{ckpt.get('size', 's')}", "imgsz": int(ckpt.get("imgsz", 224)),
         "files": files, "classes": {i: n for i, n in enumerate(names)},
         "task": "classify", "metric": TASKS["classify"][2],
-        "base": "ed-s", "base_license": "Apache-2.0", "built_from": BUILT_FROM,
+        "base": f"ed-{ckpt.get('size', 's')}", "base_license": "Apache-2.0",
+        "built_from": BUILT_FROM,
         "score": round(scores["top1"], 4), "score_int8": round(scores8["top1"], 4),
         "top5": round(scores["top5"], 4), "epochs": ckpt.get("epoch"),
         "pictures": {"train": len(splits["train"]), "val": len(splits["val"])},
@@ -848,10 +849,10 @@ def front_readme(index: dict, repo: str = REPO) -> str:
         f"{datasets} datasets: {contents}", "", *tables,
         "\\* more terms on the dataset's page (the pictures' own licences).", "", *others,
         "## Licence", "",
-        "The models start from ed-s, which is Apache-2.0: easydetect's code and starting",
+        "The models start from ed-s or ed-l, both Apache-2.0: easydetect's code and starting",
         "weights, from D-FINE, PP-HGNetV2 (PaddleDetection) and, for masks, MobileSAM",
         f"([NOTICE]({NOTICE})).", "",
-        "Each model here is ed-s trained on a public dataset, and follows that dataset's",
+        "Each model here is one of them trained on a public dataset, and follows that dataset's",
         "terms. Its licence, the credit it asks for and the paper to cite are on its page",
         "(click its name): keep the credit with the model, and check the dataset's and its",
         "pictures' terms before commercial use.",
@@ -877,13 +878,14 @@ def dataset_readme(dataset: str, index: dict) -> str:
     sys.path.insert(0, str(HERE))
     from hub_datasets import category
 
+    bases = sorted({m.get("model", "ed-s") for m in models.values()}, reverse=True)
     lines = [f"# {first['title']}", "", f"Category: {category(dataset)}", "",
              "![sample](thumb.jpg)", "",
              f"Source: {first['source']}  ",
              f"Licence of the data: {first['license']}  ",
-             f"The models: ed-s (Apache-2.0: D-FINE, PP-HGNetV2 and, for masks, MobileSAM; "
-             f"[NOTICE]({NOTICE})) trained on this data, so they follow its terms above: "
-             "keep its credit, and check them before commercial use.", ""]
+             f"The models: {' and '.join(bases)} (Apache-2.0: D-FINE, PP-HGNetV2 and, for "
+             f"masks, MobileSAM; [NOTICE]({NOTICE})) trained on this data, so they "
+             "follow its terms above: keep its credit, and check them before commercial use.", ""]
     if first.get("attribution"):
         lines += [f"Credit (keep it with the model): {first['attribution']}", ""]
     if first.get("citation"):
@@ -944,10 +946,10 @@ def _fill_categories(index: dict) -> None:
         entry.setdefault("metric", TASKS[entry["task"]][2])
         entry.setdefault("score", entry.get("map50_95"))
         entry.setdefault("score_int8", entry.get("map50_95_int8"))
-        # ed-s, where a model starts, is Apache-2.0; the model follows its
-        # dataset's terms ("license"), so no licence of its own is claimed
+        # the package's model of the same size, where it starts, is Apache-2.0; the
+        # model follows its dataset's terms ("license"), so none of its own is claimed
         entry.pop("weights_license", None)
-        entry["base"], entry["base_license"] = "ed-s", "Apache-2.0"
+        entry["base"], entry["base_license"] = entry.get("model", "ed-s"), "Apache-2.0"
         entry["built_from"] = BUILT_FROM + BUILT_FROM_TASK.get(entry["task"], [])
 
 
@@ -1167,7 +1169,10 @@ def refresh_pages(repo: str, stage: Path, dry_run: bool) -> int:
     with _publishing(stage):
         index = json.loads(Path(hf_hub_download(repo, "index.json",
                                                 force_download=True)).read_text())
-        stale = [k for k, m in index.items() if "weights_license" in m or "base" not in m]
+        # ed-l's own said they started from ed-s
+        stale = [k for k, m in index.items() if "weights_license" in m or "base" not in m
+                 or m.get("model", "ed-s") != "ed-s"]
+        rewritten = 0
         _fill_categories(index)
         ops = [CommitOperationAdd("index.json", json.dumps(index, ensure_ascii=False,
                                                            indent=2).encode()),
@@ -1182,15 +1187,19 @@ def refresh_pages(repo: str, stage: Path, dry_run: bool) -> int:
                                                        force_download=True)).read_text())
             except Exception:  # noqa: BLE001  (a folder without one keeps none)
                 continue
+            was = dict(info)
             info.pop("weights_license", None)
             info.update({k: index[key][k] for k in ("base", "base_license", "built_from")})
+            if info == was:
+                continue
+            rewritten += 1
             ops.append(CommitOperationAdd(f"{key}/model.json", json.dumps(
                 info, ensure_ascii=False, indent=2).encode()))
-        print(f"{len(_by_dataset(index))} dataset pages, {len(stale)} model.json, the list "
+        print(f"{len(_by_dataset(index))} dataset pages, {rewritten} model.json, the list "
               "and the front page", flush=True)
         if not dry_run:
-            HfApi().create_commit(repo, ops, commit_message="pages: ed-s is Apache-2.0, each "
-                                  "model follows its dataset's terms")
+            HfApi().create_commit(repo, ops, commit_message="pages and model.json: "
+                                  "each model's own starting point")
     return 0
 
 

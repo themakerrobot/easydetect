@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.10
+
+- A classifier's result drawn on its picture (`plot()`, `save()`, `show()`): the names sit
+  on a dark plate. With OpenCV 5 the outline under the letters drifted away from them.
+
 ## 0.8.9
 
 - A server that answers busy (429, or 500/502/503/504) is asked again after a wait, for

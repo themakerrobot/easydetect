@@ -270,13 +270,24 @@ function heroTerm() {
 }
 
 /* ---------- data ---------- */
+// the list of models; a dropped connection gets two more tries
+async function fetchList() {
+  for (let left = 2; ; left--) {
+    try {
+      const r = await fetch(`${RAW}/index.json`, { cache: "no-cache" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return await r.json();
+    } catch (e) {
+      if (!left) throw e;
+      await new Promise((go) => setTimeout(go, 1200));
+    }
+  }
+}
 async function load() {
   $("grid").innerHTML = '<div class="skel"></div>'.repeat(8);
   try {
-    const res = await fetch(`${RAW}/index.json`, { cache: "no-cache" });
-    if (!res.ok) throw new Error("HTTP " + res.status);
     const by = new Map();
-    for (const [key, m] of Object.entries(await res.json())) {
+    for (const [key, m] of Object.entries(await fetchList())) {
       const [id, variant] = key.split("/");
       if (!by.has(id)) by.set(id, { id, variants: [], meta: m });
       const task = m.task || "detect";

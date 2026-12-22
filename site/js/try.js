@@ -24,7 +24,7 @@ const T = {
     sAquarium: "Aquarium", sChess: "Chess", sRoad: "Road", sCat: "Cat", sDrawing: "Drawings",
     detect: "Detection", segment: "Segmentation", pose: "Keypoints", classify: "Classification", px: "px", int8: "8-bit",
     loading: "Downloading", loadingRt: "Starting the runtime", ready: "Ready", noModel: "Pick a model first.",
-    err: "Could not load: ", errList: "Could not read the model list from Hugging Face.",
+    err: "Could not load: ", errList: "Could not read the model list from Hugging Face.", again: "Try again",
     mineNeed: "Choose the detector's .onnx (the one without .pose / .mask_decoder in its name).",
     mineHeadless: "No {0} beside it: easydetect's general one is used ({1}).",
     noteSeg: "Masks also need MobileSAM's encoder (28 MB, once).",
@@ -47,7 +47,7 @@ const T = {
     sAquarium: "수족관", sChess: "체스", sRoad: "도로", sCat: "고양이", sDrawing: "손그림",
     detect: "감지", segment: "세그멘테이션", pose: "키포인트", classify: "분류", px: "px", int8: "8비트",
     loading: "받는 중", loadingRt: "실행기 준비 중", ready: "준비되었습니다", noModel: "먼저 모델을 선택하십시오.",
-    err: "불러오지 못했습니다: ", errList: "Hugging Face에서 모델 목록을 불러오지 못했습니다.",
+    err: "불러오지 못했습니다: ", errList: "Hugging Face에서 모델 목록을 불러오지 못했습니다.", again: "다시 시도",
     mineNeed: "감지 모델 .onnx(이름에 .pose / .mask_decoder가 없는 파일)를 선택하십시오.",
     mineHeadless: "{0} 파일이 없어 easydetect 기본 모델을 사용합니다({1}).",
     noteSeg: "마스크에는 MobileSAM 인코더(28 MB)를 최초 1회 함께 내려받습니다.",
@@ -75,12 +75,23 @@ const ep = (() => { try { return localStorage.getItem("try.ep") || "auto"; } cat
 
 /* ---------------------------------------------------------------- the model list */
 
+// the list of models; a dropped connection gets two more tries
+async function fetchList() {
+  for (let left = 2; ; left--) {
+    try {
+      const r = await fetch(`${RAW}/index.json`, { cache: "no-cache" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return await r.json();
+    } catch (e) {
+      if (!left) throw e;
+      await new Promise((go) => setTimeout(go, 1200));
+    }
+  }
+}
 async function loadList() {
   try {
-    const r = await fetch(`${RAW}/index.json`, { cache: "no-cache" });
-    if (!r.ok) throw new Error("HTTP " + r.status);
     const by = new Map();
-    for (const [key, m] of Object.entries(await r.json())) {
+    for (const [key, m] of Object.entries(await fetchList())) {
       const [id, name] = key.split("/");
       if (!by.has(id)) by.set(id, { id, variants: [] });
       by.get(id).variants.push({ key, name, ...m, task: m.task || "detect" });
@@ -93,6 +104,9 @@ async function loadList() {
     }).sort((a, b) => a.category.localeCompare(b.category) || a.title.localeCompare(b.title));
   } catch (e) {
     $("modelNote").textContent = t("errList") + ` (${e.message})`;
+    $("tiles").innerHTML = `<button type="button" class="db go again">${esc(t("again"))}</button>`;
+    $("tiles").firstChild.onclick = () => location.reload();
+    $("hello").querySelector("b").textContent = t("errList");
     return;
   }
   const [want, variant] = decodeURIComponent(location.hash.slice(1)).split("/");

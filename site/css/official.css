@@ -1,6 +1,6 @@
 /* the hub as a product page: the same kit, THE MAKER site's sheet instead of a worksheet's.
-   Tokens only, laid over hub.css; nothing here is new markup's but .proof,
-   .ver and the footer columns. */
+   Tokens only, laid over hub.css; nothing here is new markup's but .ver
+   and the footer columns. */
 :root{                       /* THE MAKER's site: canvas, lines and ink */
   --paper:#F5F6FA; --bg:#F5F6FA; --panel:#FFFFFF; --panel2:#F5F6FA;
   --line-d:#E3E6EE; --line:#CFD4DF; --line-soft:#E3E6EE;
@@ -17,19 +17,14 @@
 }
 body,[data-theme=dark] body{background-image:none;background-color:var(--bg)}
 header{border-bottom:1px solid var(--line-soft);box-shadow:var(--shadow)}
-.pan,.card{border:1px solid var(--line-soft);box-shadow:var(--shadow);border-radius:14px}
-.card:hover{border-color:var(--line);box-shadow:0 6px 18px rgba(16,24,40,.08)}
+.pan{border:1px solid var(--line-soft);border-radius:14px}
+.card{border-color:var(--line-soft)}
+.card:hover{border-color:var(--acc)}
 .db{border-radius:8px}
-.intro h2{letter-spacing:-.02em}
 .ver{font:600 11px/1 var(--mono);color:var(--ink3);border:1px solid var(--line);border-radius:999px;
   padding:4px 8px;margin-left:2px}
-/* the proof strip: what someone choosing a library checks first */
-.proof{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line-soft)}
-.proof span{font-size:12.5px;color:var(--ink3)}
-.proof b{margin-right:6px}
-.proof b{color:var(--ink);font-variant-numeric:tabular-nums;margin-right:4px}
 /* a footer with who makes it */
-footer.site{display:grid;grid-template-columns:1.4fr repeat(3,1fr);gap:24px;padding:28px 24px 36px;margin-top:24px;
+footer.site{display:grid;grid-template-columns:1.4fr repeat(3,1fr);gap:24px;padding:28px max(24px,calc((100% - 1280px) / 2)) 36px;margin-top:24px;
   border-top:1px solid var(--line-soft);background:var(--panel);font-size:13px;color:var(--ink3)}
 footer.site b{display:block;color:var(--ink);font-size:13px;margin-bottom:8px}
 footer.site a{display:block;color:var(--ink2);text-decoration:none;margin:4px 0}
@@ -45,4 +40,3 @@ footer.site .brand-line{font-size:15px;font-weight:800;color:var(--ink);margin-b
 footer.site .brand-line{display:flex;align-items:center;gap:8px}
 footer.site .brand-line img{width:26px;height:auto}
 @media (max-width:700px){.maker{display:none}}
-.proof i{font-style:normal}

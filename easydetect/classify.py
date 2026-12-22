@@ -150,19 +150,15 @@ class ClsResult:
 
     def plot(self, **_) -> np.ndarray:
         """The picture with its likeliest classes written on it (BGR)."""
-        import cv2
+        from .plotting import draw_text
 
         if self.orig_img is None:
             raise EasyDetectError("no picture kept with this result")
         img = self.orig_img.copy()
         scale = max(max(img.shape[:2]) / 640, 0.5)     # small pictures: still readable
-        for row, item in enumerate(self.summary(3)):
-            text = f"{item['name']} {item['confidence']:.2f}"
-            y = int((28 + 30 * row) * scale)
-            cv2.putText(img, text, (int(10 * scale), y), cv2.FONT_HERSHEY_SIMPLEX, 0.8 * scale,
-                        (0, 0, 0), max(1, int(4 * scale)), cv2.LINE_AA)
-            cv2.putText(img, text, (int(10 * scale), y), cv2.FONT_HERSHEY_SIMPLEX, 0.8 * scale,
-                        (255, 255, 255), max(1, int(2 * scale)), cv2.LINE_AA)
+        top = 0
+        for item in self.summary(3):
+            top = draw_text(img, f"{item['name']} {item['confidence']:.2f}", 0, top, 0.8 * scale)
         return img
 
     def save(self, filename: str | Path | None = None) -> Path:

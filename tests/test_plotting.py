@@ -38,3 +38,16 @@ def test_empty_masks_and_the_original_are_left_alone():
     masks[5:10, 5:10] = True
     draw_masks(img, masks, [0])
     assert (img == 77).all()
+
+
+def test_text_sits_on_its_plate():
+    from easydetect.plotting import draw_text
+
+    img = np.full((120, 400, 3), 200, np.uint8)
+    bottom = draw_text(img, "gyp 0.98", 10, 5, 0.8)
+    changed = np.argwhere((img != 200).any(axis=2))
+    (y0, x0), (y1, x1) = changed.min(axis=0), changed.max(axis=0)
+    assert (x0, y0) == (10, 5) and y1 == bottom
+    white = np.argwhere((img > 230).all(axis=2))             # the letters, inside the plate
+    assert len(white) and white[:, 0].min() > y0 and white[:, 0].max() < y1
+    assert white[:, 1].min() > x0 and white[:, 1].max() < x1

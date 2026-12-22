@@ -13,14 +13,15 @@ const HEAD = { segment: "mask_decoder.onnx", pose: "pose.onnx" };
 
 const T = {
   en: {
-    navModels: "Models", navTry: "Try it on the web", navTryS: "Try it", model: "Model", fromHub: "Hub models", fromMine: "My model",
+    navModels: "Models", navTry: "Try it on the web", navTryS: "Try it", navUse: "Use in code", model: "Model", fromHub: "Hub models", fromMine: "My model",
     mineDrop: "Drop .onnx files here, or click to choose",
     mineHint: "A model exported from the lab or easydetect. For keypoints or masks, also choose the .pose.onnx / .mask_decoder.onnx beside it.",
     input: "Input", open: "Open a picture or video", camOn: "Turn on the webcam", camOff: "Stop the webcam", camSwap: "Switch camera", drawOn: "Draw", drawOff: "Stop drawing", padClear: "Clear", padHint: "Draw with the mouse or a finger: it guesses as you draw",
     conf: "Score threshold", runOn: "Run on", epAuto: "Auto (WebGPU when there is a GPU)", epWasm: "CPU only (WASM)",
     found: "Found", foundHint: "Click a name to hide it or show it again.",
     privacy: "Pictures and videos are processed in this browser only: nothing is uploaded. Models download once and stay in the browser.",
-    save: "Save the result", hello: "Drop a picture or video here", hello2: "or turn on the webcam",
+    save: "Save the result", hello: "Start with one of these pictures", hello2: "Or drop your own picture or video here, or turn on the webcam.", samples: "Sample pictures",
+    sAquarium: "Aquarium", sChess: "Chess", sRoad: "Road", sCat: "Cat", sDrawing: "Drawings",
     detect: "Detection", segment: "Segmentation", pose: "Keypoints", classify: "Classification", px: "px", int8: "8-bit",
     loading: "Downloading", loadingRt: "Starting the runtime", ready: "Ready", noModel: "Pick a model first.",
     err: "Could not load: ", errList: "Could not read the model list from Hugging Face.",
@@ -35,18 +36,19 @@ const T = {
     samDefault: "MobileSAM", poseDefault: "COCO people", epNow: "running on {0}",
   },
   ko: {
-    navModels: "모델", navTry: "웹에서 해 보기", navTryS: "해 보기", model: "모델", fromHub: "허브 모델", fromMine: "내 모델",
+    navModels: "모델", navTry: "웹에서 해 보기", navTryS: "해 보기", navUse: "코드로 쓰기", model: "모델", fromHub: "허브 모델", fromMine: "내 모델",
     mineDrop: ".onnx 파일을 끌어다 놓거나 클릭하여 선택하십시오",
     mineHint: "lab 또는 easydetect에서 내보낸 모델입니다. 포즈·세그 모델은 함께 있는 .pose.onnx / .mask_decoder.onnx도 같이 선택하십시오.",
     input: "입력", open: "사진 · 영상 열기", camOn: "웹캠 켜기", camOff: "웹캠 끄기", camSwap: "카메라 바꾸기", drawOn: "그려 보기", drawOff: "그리기 끝", padClear: "지우기", padHint: "마우스나 손가락으로 그려 보세요. 그리는 동안 맞혀요",
     conf: "점수 기준", runOn: "실행", epAuto: "자동 (GPU가 있으면 WebGPU)", epWasm: "CPU만 (WASM)",
     found: "찾은 것", foundHint: "이름을 클릭하면 숨기거나 다시 표시합니다.",
     privacy: "사진과 영상은 이 브라우저 안에서만 처리되며, 어디에도 업로드되지 않습니다. 모델은 최초 1회 내려받아 브라우저에 저장됩니다.",
-    save: "결과 저장", hello: "사진이나 영상을 여기에 끌어다 놓으십시오", hello2: "또는 웹캠을 켜십시오",
-    detect: "탐지", segment: "세그멘테이션", pose: "키포인트", classify: "분류", px: "px", int8: "8비트",
+    save: "결과 저장", hello: "예시 사진으로 시작하십시오", hello2: "직접 찍은 사진이나 영상을 여기에 끌어다 놓거나, 웹캠을 켜도 됩니다.", samples: "예시 사진",
+    sAquarium: "수족관", sChess: "체스", sRoad: "도로", sCat: "고양이", sDrawing: "손그림",
+    detect: "감지", segment: "세그멘테이션", pose: "키포인트", classify: "분류", px: "px", int8: "8비트",
     loading: "받는 중", loadingRt: "실행기 준비 중", ready: "준비되었습니다", noModel: "먼저 모델을 선택하십시오.",
     err: "불러오지 못했습니다: ", errList: "Hugging Face에서 모델 목록을 불러오지 못했습니다.",
-    mineNeed: "탐지 모델 .onnx(이름에 .pose / .mask_decoder가 없는 파일)를 선택하십시오.",
+    mineNeed: "감지 모델 .onnx(이름에 .pose / .mask_decoder가 없는 파일)를 선택하십시오.",
     mineHeadless: "{0} 파일이 없어 easydetect 기본 모델을 사용합니다({1}).",
     noteSeg: "마스크에는 MobileSAM 인코더(28 MB)를 최초 1회 함께 내려받습니다.",
     notePose: "키포인트는 \"person\" 상자에 표시됩니다(해당 클래스가 없으면 모든 상자).",
@@ -100,11 +102,14 @@ async function loadList() {
   if (v) { S.task = v.task; S.size = v.imgsz; S.kind = v.model || "ed-s"; S.int8 = /-int8$/.test(variant); }
   else { S.task = d.tasks[0]; S.size = 320; S.kind = "ed-s"; S.int8 = false; }
   drawHub();
-  loadHub();
+  const pick = new URLSearchParams(location.search).get("s");
+  try { samples = await (await fetch("samples/samples.json")).json(); } catch { samples = []; }
+  const s = samples.find((x) => x.id === pick);
+  if (s) { S.ds = ""; await openSample(s.id); } else { loadHub(); drawSamples(); }
 }
 function prettyName(id, title) {
   if (id.startsWith("rf100-")) {
-    let n = id.slice(6).replace(/-(?=[a-z0-9]{5}$)(?=.*\d)[a-z0-9]{5}$/, "").replace(/-/g, " ");
+    const n = id.slice(6).replace(/(?:-(?!(?:types|parts|weeds|board|cells|posts)$)[a-z0-9]{5})$/, "").replace(/-/g, " ");
     return n.charAt(0).toUpperCase() + n.slice(1);
   }
   return title.split(" (")[0].replace(" Dataset", "");
@@ -133,11 +138,37 @@ function drawHub() {
   const sizes = d.variants.filter((x) => x.task === S.task).sort((a, b) => a.imgsz - b.imgsz || RANK(a) - RANK(b));
   $("sizes").innerHTML = sizes.map((x) => {
     const i8 = x.score_int8 != null || x.map50_95_int8 != null;
-    const label = `${x.imgsz} ${t("px")}` + (RANK(x) === 1 ? "" : ` · ${(x.model || "").slice(3).toUpperCase()}`);
+    const label = `${x.imgsz} ${t("px")}` + (RANK(x) === 1 ? "" : ` · ${x.model}`);
     return `<button type="button" class="db${x === v && !S.int8 ? " on" : ""}" data-size="${x.imgsz}" data-model="${x.model || "ed-s"}">${label}</button>`
       + (i8 ? `<button type="button" class="db${x === v && S.int8 ? " on" : ""}" data-size="${x.imgsz}" data-int8="1">${x.imgsz} ${t("int8")}</button>` : "");
   }).join("");
 }
+
+/* the sample pictures (samples/samples.json, as the hub page's first screen): each
+   comes with the model that knows what is in it, picked along with it */
+let samples = [];
+const sampleName = (s) => t("s" + s.id[0].toUpperCase() + s.id.slice(1));
+function drawSamples() {
+  $("tiles").innerHTML = $("strip").innerHTML = samples.map((s) => `<button type="button" data-s="${s.id}"${S.sample === s.id ? ' aria-current="true"' : ""}><img src="samples/${s.id}.jpg" alt="" width="160" height="160"><span>${esc(sampleName(s))}</span></button>`).join("");
+}
+async function openSample(id) {
+  const s = samples.find((x) => x.id === id); if (!s) return;
+  endPad(); stopLive(false); S.sample = id;
+  const img = new Image(); img.src = `samples/${id}.jpg`; await img.decode();
+  const c = grab(img, false);
+  const d = S.list.find((x) => x.id === s.ds); const v = d && d.variants.find((x) => x.name === s.model);
+  const now = S.src === "hub" ? variant() : null;
+  if (v && !(now && S.ds === s.ds && now.task === v.task)) {        // another model: this picture waits for it
+    S.last = { src: c }; drawPlain(c); clearFound();
+    S.src = "hub"; $("src").querySelectorAll(".db").forEach((x) => x.classList.toggle("on", x.dataset.src === "hub"));
+    $("hubBox").hidden = false; $("mineBox").hidden = true;
+    S.ds = s.ds; S.task = v.task; S.size = v.imgsz; S.kind = v.model || "ed-s"; S.int8 = false;
+    S.model?.release(); S.model = null; drawHub(); loadHub(); syncDraw();
+  } else if (S.model) await analyse(c, true);
+  else { S.last = { src: c }; drawPlain(c); }
+  drawSamples();
+}
+function clearFound() { $("found").innerHTML = ""; $("stat").textContent = ""; }
 
 /* ---------------------------------------------------------------- loading */
 
@@ -172,7 +203,7 @@ async function build(id, make, note) {
 function loadHub() {
   const d = dataset(); const v = variant(); if (!d || !v) return;
   const id = ++S.loadId;
-  history.replaceState(null, "", `#${d.id}/${v.name}${S.int8 ? "-int8" : ""}`);
+  history.replaceState(null, "", `${location.pathname}#${d.id}/${v.name}${S.int8 ? "-int8" : ""}`);
   const stem = stemOf(d, v); const det = `${stem}${S.int8 ? "-int8" : ""}.onnx`; const head = headOf(d, v);
   const notes = [t("noteLic")];
   if (v.task === "segment") notes.unshift(t("noteSeg"));
@@ -299,7 +330,7 @@ function drawFound(all, model) {
 
 /* pictures, videos and the webcam */
 async function openFile(f) {
-  endPad(); stopLive();
+  endPad(); stopLive(); S.sample = null; drawSamples();
   if (f.type.startsWith("video/")) { const v = $("vid"); v.srcObject = null; v.src = URL.createObjectURL(f); await v.play(); startLive(v, false); return; }
   const img = new Image(); img.src = URL.createObjectURL(f);
   await img.decode();
@@ -518,7 +549,7 @@ function applyLang() {
   document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = t(e.dataset.t); });
   if (S.live && S.live.cam) $("cam").textContent = t("camOff");
   if (S.list.length) drawHub();
-  drawMine(); syncDraw();
+  drawMine(); syncDraw(); drawSamples();
 }
 $("lang").addEventListener("click", () => { lang = lang === "ko" ? "en" : "ko"; try { localStorage.setItem("hub.lang", lang); } catch {} applyLang(); });
 $("src").addEventListener("click", (e) => {
@@ -545,6 +576,7 @@ for (const [zone, on] of [[$("mineDrop"), (fs) => addMine(fs)], [$("stage"), (fs
   zone.addEventListener("drop", (e) => { e.preventDefault(); e.stopPropagation(); zone.classList.remove("over"); on([...e.dataTransfer.files]); });
 }
 $("pick").addEventListener("change", (e) => { const f = e.target.files[0]; if (f) openFile(f); e.target.value = ""; });
+for (const at of ["tiles", "strip"]) $(at).addEventListener("click", (e) => { const b = e.target.closest("[data-s]"); if (b) openSample(b.dataset.s).catch((x) => { console.error(x); toast(t("err") + (x.message || x)); }); });
 $("cam").addEventListener("click", camera);
 $("flipCam").addEventListener("click", flipCamera);
 $("drawBtn").addEventListener("click", () => { if (S.pad) endPad(); else startPad(); });

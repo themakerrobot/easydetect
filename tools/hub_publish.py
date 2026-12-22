@@ -290,6 +290,8 @@ def cls_sample(model, names: list, val: list, out: Path, tries: int = 300) -> No
     import cv2
     import numpy as np
 
+    from easydetect.plotting import draw_text
+
     gap, bg = 4, (40, 40, 40)
     cw, ch = (THUMB[0] - gap) // 2, (THUMB[1] - gap) // 2
     picks: list = []
@@ -326,10 +328,7 @@ def cls_sample(model, names: list, val: list, out: Path, tries: int = 300) -> No
                          interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_LINEAR)
         y0, x0 = (img.shape[0] - ch) // 2, (img.shape[1] - cw) // 2
         tile = np.ascontiguousarray(img[y0:y0 + ch, x0:x0 + cw])
-        text = f"{r.name} {r.top1conf:.2f}"
-        cv2.putText(tile, text, (6, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 4, cv2.LINE_AA)
-        cv2.putText(tile, text, (6, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1,
-                    cv2.LINE_AA)
+        draw_text(tile, f"{r.name} {r.top1conf:.2f}", 0, 0, 0.55)
         y, x = (i // 2) * (ch + gap), (i % 2) * (cw + gap)
         sheet[y:y + ch, x:x + cw] = tile
     out.parent.mkdir(parents=True, exist_ok=True)

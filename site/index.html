@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>easydetect hub</title>
-<meta name="description" content="Ready-to-run object detectors for over a hundred public datasets: pip install easydetect and name a model.">
+<meta name="description" content="Over 500 ready-to-run models that find, outline and name things in pictures, trained on 219 public datasets. Try them in your browser.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231F5F7A'/%3E%3Crect x='7' y='10' width='18' height='14' rx='2.5' fill='none' stroke='white' stroke-width='2.4'/%3E%3Crect x='7' y='6' width='10' height='5' rx='1.5' fill='white'/%3E%3Ccircle cx='16' cy='17' r='2.2' fill='white'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="css/themaker-ui.css">
@@ -14,10 +14,11 @@
 </head>
 <body>
 <header>
-  <h1><a href="#"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="6" fill="currentColor"/><rect x="7" y="10" width="18" height="14" rx="2.5" fill="none" stroke="white" stroke-width="2.4"/><rect x="7" y="6" width="10" height="5" rx="1.5" fill="white"/><circle cx="16" cy="17" r="2.2" fill="white"/></svg><span class="brand">easydetect hub</span></a><span class="ver">v0.7.18</span><a class="maker" href="https://themakerrobot.github.io/themakerrobot/" target="_blank" rel="noopener">by <img src="img/themaker.png" alt=""><b>THE MAKER</b></a></h1>
+  <h1><a href="#"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="6" fill="currentColor"/><rect x="7" y="10" width="18" height="14" rx="2.5" fill="none" stroke="white" stroke-width="2.4"/><rect x="7" y="6" width="10" height="5" rx="1.5" fill="white"/><circle cx="16" cy="17" r="2.2" fill="white"/></svg><span class="brand">easydetect hub</span></a><span class="ver">v0.8.9</span><a class="maker" href="https://themakerrobot.github.io/themakerrobot/" target="_blank" rel="noopener">by <img src="img/themaker.png" alt=""><b>THE MAKER</b></a></h1>
   <nav>
     <a class="navlink on" href="#models" data-t="navModels">모델</a>
     <a class="navlink" href="try.html"><span class="wide" data-t="navTry">웹에서 해 보기</span><span class="narrow" data-t="navTryS">해 보기</span></a>
+    <a class="navlink ext-link" href="#use" data-t="navUse">코드로 쓰기</a>
   </nav>
   <span class="grow"></span>
   <button type="button" class="lang-toggle theme-toggle" id="theme"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
@@ -25,40 +26,49 @@
 </header>
 
 <div class="page">
-  <section class="pan intro">
-    <div class="side">
-      <h2 data-t-html="title"></h2>
+  <section class="hero">
+    <div class="say">
+      <h2 id="heroTitle"></h2>
       <p class="lead" data-t="lead"></p>
-      <div class="factrow">
-        <div class="facts" id="facts"></div>
-        <p class="hint lic" data-t="licShort"></p>
+      <div class="acts">
+        <a class="db go" href="try.html" data-t="tryIt"></a>
+        <a class="db" href="#models" data-t="browseAll"></a>
       </div>
-      <div class="proof" id="proof"></div>
-      <div class="lab">
-        <div>
-          <h3 data-t="labTitle">나만의 사물 인식 모델 만들기</h3>
-          <p data-t="labLead"></p>
-          <p class="hint" data-t="labNote"></p>
-        </div>
-        <a class="db go" href="https://themakerrobot.github.io/easydetect-lab/" target="_blank" rel="noopener" data-t="labStart">lab 가이드</a>
-      </div>
+      <button type="button" class="pip" id="pip"><code>pip install easydetect</code><span data-t="copy"></span></button>
     </div>
-    <div class="try">
-      <div class="pb-label" data-t="tryHead">바로 써 보기</div>
-      <div class="term" id="hero-term"></div>
-    </div>
+    <figure class="show" id="show" hidden>
+      <div class="seen"><img id="showImg" alt=""><svg id="showBox" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg><div id="showTag" class="tagsOn" aria-hidden="true"></div></div>
+      <figcaption>
+        <div class="row picks" id="picks" role="group"></div>
+        <div class="told"><b id="showSaid"></b><a id="showTry"></a></div>
+        <small id="showCredit"></small>
+      </figcaption>
+    </figure>
   </section>
 
-  <section class="pan browse" id="models">
-    <div class="ph"><span data-t="browseTitle">모델</span><span class="sub" data-t="browseSub"></span></div>
-    <div class="pb">
-      <div class="tools">
-        <input class="inp" type="search" id="q" aria-label="search">
-        <select class="inp" id="sort" aria-label="sort"></select>
+  <section class="browse" id="models">
+    <div class="finder">
+      <input class="inp" type="search" id="q" aria-label="search">
+      <div class="seg" id="tasks" role="group"></div>
+      <select class="inp" id="sort" aria-label="sort"></select>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div id="grid"><div class="skel"></div></div>
+  </section>
+
+  <section class="pan usage" id="use">
+    <div class="try">
+      <h3 data-t="tryHead"></h3>
+      <div class="term" id="hero-term"></div>
+    </div>
+    <div>
+      <h3 data-t="speedHead"></h3>
+      <div id="proof"></div>
+      <p class="hint" data-t="licShort"></p>
+      <div class="lab">
+        <div><h3 data-t="labTitle"></h3><p data-t="labLead"></p><p class="hint" data-t="labNote"></p></div>
+        <a class="db" href="https://themakerrobot.github.io/easydetect-lab/" target="_blank" rel="noopener" data-t="labStart"></a>
       </div>
-      <div class="chips tasks" id="tasks"></div>
-      <div class="chips" id="chips"></div>
-      <div id="grid"><div class="skel"></div></div>
     </div>
   </section>
 </div>
@@ -96,21 +106,22 @@ const T = {
     miniLoad: "Downloading", miniRt: "Starting", miniErr: "Could not load: ", miniFound: "{n} found", camErr: "Could not open the webcam: ",
     camDenied: "The camera is blocked: allow it in the address bar, then try again.", camNone: "No camera found.",
     camBusy: "Another app is using the camera. Close it and try again.", camNoApi: "This browser cannot open a camera here (it needs https).",
-    introHead: "Models for public datasets", tryHead: "Quick start",
-    title: "Real-time object detectors<br>trained on <em>public datasets</em>",
-    lead: "Run any model by name on a CPU, GPU, Intel NPU or Raspberry Pi.",
+    tryHead: "Quick start",
+    title: "{n} models that find things in pictures",
+    lead: "From aquarium fish to road traffic, trained on {d} public datasets. Pick one and run it on a CPU, GPU, Intel NPU or Raspberry Pi.",
+    navUse: "Use in code", browseAll: "Browse the models", speedHead: "Speed and score", seeAll: "See all {n}", more: "Show {n} more", results: "{n} datasets",
+    sAquarium: "Aquarium", sChess: "Chess", sRoad: "Road", sCat: "Cat", sDrawing: "Drawings", showSaid: "{n} found", showTry: "Run it on this picture yourself", showPic: "Picture",
+    thModel: "Model", thScore: "COCO mAP50-95", thSpeed: "Time per picture",
     datasets: "datasets", models: "models",
-    licShort: "The code and the base model (ed-s) are Apache-2.0. Each model follows the license of its dataset; please review it before commercial use.",
-    browseTitle: "Models", browseSub: "ed-s · 320 px (with 8-bit) and 640 px · scored COCO's way on each val split",
+    licShort: "The code and the base models (ed-s, ed-l) are Apache-2.0. Each model follows the license of its dataset; please review it before commercial use.",
     search: "Search a dataset, class or category (helmet, cell, fish…)", all: "All",
     sortName: "By category", sortScore: "Best score", sortClasses: "Most classes", classes: "classes",
     none: "No model matches. Try another word.", err: "Could not read the list from Hugging Face.", open: "Open it there",
-    foot: "The models here start from ed-s, which is Apache-2.0 (easydetect's code and starting weights, from D-FINE, PP-HGNetV2 and MobileSAM). Each is ed-s trained on a public dataset and follows that dataset's terms: keep its credit, and check the dataset's and its pictures' terms before commercial use.",
     python: "Python", cli: "Command line", pi: "Raspberry Pi", npu: "Intel NPU", tune: "Fine-tune", folder: "Download all",
     copy: "Copy", copied: "Copied", precision: "Precision", recall: "Recall", f1: "F1", atConf: "precision, recall and F1 at threshold {c} (IoU 0.5)", pics: "{t} train · {v} val pictures",
     zipping: "Getting the files… {p}%", zipped: "A zip of {n} files: unzip them into one folder", zipFail: "The download stopped. Try again", score: "mAP50-95", int8: "8-bit", conf: "Threshold",
     download: "Download", useIt: "Use it", licNote: "Check this licence before commercial use, and keep the credit below.",
-    licence: "Licence of the data", wLicence: "The model", wModel: "ed-s (Apache-2.0) trained on this dataset: it follows the data's terms above.", wFrom: "ed-s starts from", source: "Source", credit: "Credit", cite: "Cite", note: "Note",
+    licence: "Licence of the data", wLicence: "The model", wModel: "{m} (Apache-2.0) trained on this dataset: it follows the data's terms above.", wFrom: "{m} starts from", source: "Source", credit: "Credit", cite: "Cite", note: "Note",
     classesAll: "Classes", onHF: "Files on Hugging Face", px: "px", close: "Close", forCPU: "CPU", forGPU: "GPU",
     fOnnx: "ONNX", fOnnxS: "any CPU", fInt8: "ONNX 8-bit", fInt8S: "Raspberry Pi", fOv: "OpenVINO", fOvS: "Intel CPU · GPU · NPU", fPt: "PyTorch", fPtS: "to fine-tune",
     rf: "Roboflow 100", cWebcam: "straight from a webcam", cList: "what is here, with scores",
@@ -119,9 +130,9 @@ const T = {
     labLead: "Label and train on your own images with easydetect lab.",
     labStart: "Lab guide",
     labNote: "Runs offline. Models you train are free for commercial use.",
-    pf640: "Intel CPU 26 ms · NPU 38 ms (OpenVINO)", pf320: "Raspberry Pi 4B 318 ms", pfL: "Intel CPU 76 ms · NPU 74 ms (OpenVINO)", pf3: "code and base model", pf4b: "No PyTorch", pf4: "needed to run",
+    pf640: ["Intel CPU 26 ms", "Intel NPU 38 ms"], pf320: ["Raspberry Pi 4B 318 ms"], pfL: ["Intel CPU 76 ms", "Intel NPU 74 ms"],
     ftAbout: "Real-time object detection for products, classrooms and robots.", ftUse: "Get started", ftModels: "Models", ftAll: "All models", ftLearn: "Learn", ftDocs: "Documentation",
-    tAll: "All tasks", detect: "Detection", segment: "Segmentation", pose: "Keypoints", classify: "Classification",
+    tAll: "All", detect: "Detection", segment: "Segmentation", pose: "Keypoints", classify: "Classification",
     mDetect: "mAP50-95", mSegment: "mask mAP50-95", mPose: "OKS AP", mClassify: "top-1", top5: "top-5", boxScore: "box mAP50-95",
     clsNote: "Says what one picture shows: trained on this dataset's objects cut out of their boxes (or on a classification set).",
     fHead: "zip with the file it needs", cUnzip: "the zip you downloaded: unzip it into one folder, then the path inside",
@@ -134,21 +145,22 @@ const T = {
     miniLoad: "받는 중", miniRt: "준비 중", miniErr: "불러오지 못했습니다: ", miniFound: "{n}개", camErr: "웹캠을 열지 못했습니다: ",
     camDenied: "카메라 권한이 차단되어 있습니다. 주소창에서 카메라를 허용한 뒤 다시 시도해 주십시오.", camNone: "카메라를 찾을 수 없습니다.",
     camBusy: "다른 앱이 카메라를 사용 중입니다. 해당 앱을 종료한 뒤 다시 시도해 주십시오.", camNoApi: "이 브라우저에서는 카메라를 사용할 수 없습니다(https 필요).",
-    introHead: "공개 데이터셋 모델", tryHead: "빠른 시작",
-    title: "<em>공개 데이터셋</em>으로 학습한<br>실시간 물체 인식 모델",
-    lead: "모델 이름 하나로 바로 실행됩니다. CPU, GPU, 인텔 NPU, 라즈베리파이를 지원합니다.",
+    tryHead: "빠른 시작",
+    title: "사진에서 물체를 찾는 모델 {n}개",
+    lead: "수족관 물고기부터 도로 위 차량까지, 공개 데이터셋 {d}개로 학습했습니다. 골라서 CPU, GPU, 인텔 NPU, 라즈베리파이에서 바로 실행하십시오.",
+    navUse: "코드로 쓰기", browseAll: "모델 둘러보기", speedHead: "속도와 점수", seeAll: "{n}개 모두 보기", more: "{n}개 더 보기", results: "데이터셋 {n}개",
+    sAquarium: "수족관", sChess: "체스", sRoad: "도로", sCat: "고양이", sDrawing: "손그림", showSaid: "{n}개 찾음", showTry: "이 사진으로 직접 해 보기", showPic: "사진",
+    thModel: "모델", thScore: "COCO mAP50-95", thSpeed: "한 장 처리 시간",
     datasets: "데이터셋", models: "모델",
-    licShort: "코드와 기본 모델(ed-s)은 Apache-2.0입니다. 각 모델은 학습 데이터셋의 라이선스를 따르므로, 상업적 사용 전 확인하시기 바랍니다.",
-    browseTitle: "모델", browseSub: "ed-s · 320 px(8비트 포함)와 640 px · 각 val을 COCO 방식으로 채점",
+    licShort: "코드와 기본 모델(ed-s, ed-l)은 Apache-2.0입니다. 각 모델은 학습 데이터셋의 라이선스를 따르므로, 상업적 사용 전 확인하시기 바랍니다.",
     search: "데이터셋 · 클래스 · 분야로 찾기 (helmet, cell, fish…)", all: "전체",
     sortName: "분야순", sortScore: "점수순", sortClasses: "클래스 많은 순", classes: "클래스",
     none: "일치하는 모델이 없습니다. 다른 검색어를 입력해 주십시오.", err: "Hugging Face에서 목록을 불러오지 못했습니다.", open: "거기서 보기",
-    foot: "모든 모델은 ed-s(Apache-2.0)를 공개 데이터셋으로 학습한 것으로, 각 데이터셋의 라이선스를 따릅니다. 데이터셋 표기를 유지하고, 상업적 사용 전 조건을 확인하시기 바랍니다.",
     python: "파이썬", cli: "명령줄", pi: "라즈베리파이", npu: "인텔 NPU", tune: "이어서 학습", folder: "폴더 받기",
     copy: "복사", copied: "복사되었습니다", precision: "정밀도", recall: "재현율", f1: "F1", atConf: "정밀도·재현율·F1은 확신 기준 {c}, IoU 0.5 기준입니다", pics: "학습 {t}장 · 검증 {v}장",
     zipping: "파일 받는 중… {p}%", zipped: "파일 {n}개를 zip으로 내려받았습니다. 한 폴더에 압축을 풀어 사용하십시오", zipFail: "다운로드가 중단되었습니다. 다시 시도해 주십시오", score: "mAP50-95", int8: "8비트", conf: "확신 기준",
     download: "내려받기", useIt: "사용법", licNote: "상업적으로 사용하기 전에 이 라이선스를 확인하고, 아래 표기를 유지해 주십시오.",
-    licence: "데이터 라이선스", wLicence: "모델", wModel: "ed-s(Apache-2.0)를 이 데이터셋으로 학습한 모델로, 위 데이터 라이선스를 따릅니다.", wFrom: "ed-s의 출발:", source: "출처", credit: "표기", cite: "인용", note: "참고",
+    licence: "데이터 라이선스", wLicence: "모델", wModel: "{m}(Apache-2.0)를 이 데이터셋으로 학습한 모델로, 위 데이터 라이선스를 따릅니다.", wFrom: "{m}의 출발:", source: "출처", credit: "표기", cite: "인용", note: "참고",
     classesAll: "클래스", onHF: "Hugging Face에서 파일 보기", px: "px", close: "닫기", forCPU: "CPU용", forGPU: "GPU용",
     fOnnx: "ONNX", fOnnxS: "모든 CPU", fInt8: "ONNX 8비트", fInt8S: "라즈베리파이", fOv: "OpenVINO", fOvS: "인텔 CPU · GPU · NPU", fPt: "PyTorch", fPtS: "이어서 학습",
     rf: "Roboflow 100", cWebcam: "웹캠으로 바로", cList: "목록과 점수",
@@ -157,9 +169,9 @@ const T = {
     labLead: "easydetect lab에서 라벨링부터 학습까지 직접 진행할 수 있습니다.",
     labStart: "Lab 가이드",
     labNote: "인터넷 없이 동작하며, 직접 학습한 모델은 상업적으로 자유롭게 사용할 수 있습니다.",
-    pf640: "인텔 CPU 26 ms · NPU 38 ms (OpenVINO)", pf320: "라즈베리파이 4B 318 ms", pfL: "인텔 CPU 76 ms · NPU 74 ms (OpenVINO)", pf3: "코드 · 기본 모델", pf4b: "PyTorch 불필요", pf4: "실행 시",
+    pf640: ["인텔 CPU 26 ms", "인텔 NPU 38 ms"], pf320: ["라즈베리파이 4B 318 ms"], pfL: ["인텔 CPU 76 ms", "인텔 NPU 74 ms"],
     ftAbout: "제품, 교육, 로봇을 위한 실시간 물체 인식", ftUse: "시작하기", ftModels: "모델", ftAll: "전체 모델", ftLearn: "배우기", ftDocs: "문서",
-    tAll: "모든 타입", detect: "감지", segment: "세그멘테이션", pose: "포즈", classify: "분류",
+    tAll: "전체", detect: "감지", segment: "세그멘테이션", pose: "키포인트", classify: "분류",
     mDetect: "mAP50-95", mSegment: "마스크 mAP50-95", mPose: "OKS AP", mClassify: "top-1 정확도", top5: "top-5 정확도", boxScore: "상자 mAP50-95",
     clsNote: "사진 한 장이 무엇인지 알려 줍니다. 이 데이터셋의 상자 속 물체를 잘라 학습했습니다(분류 데이터셋은 그대로).",
     fHead: "필요한 파일까지 zip 하나로", cUnzip: "내려받은 zip을 한 폴더에 압축 해제한 뒤, 그 안의 파일 경로",
@@ -171,7 +183,7 @@ let lang = (() => { try { return localStorage.getItem("hub.lang"); } catch { ret
       : (navigator.language || "").toLowerCase().startsWith("ko") ? "ko" : "en");
 const t = (k) => (T[lang] && T[lang][k]) ?? T.en[k] ?? k;
 const catName = (c) => (lang === "ko" ? CAT_KO[c] || c : c);
-const S = { datasets: [], q: "", cat: "", task: "", sort: "name" };
+const S = { datasets: [], q: "", cat: "", task: "", sort: "name", page: 1 };
 /* a hub model's task: detect (boxes), segment (the detector and a mask decoder)
    or pose (the detector and a keypoint network), each in a folder of its own */
 const TASKS = ["detect", "segment", "pose", "classify"];
@@ -179,7 +191,7 @@ const TASKS = ["detect", "segment", "pose", "classify"];
 const RANK = (v) => ["ed-n", "ed-s", "ed-m", "ed-l", "ed-x"].indexOf(v.model || "ed-s");
 /* at a size that has both, ed-s is the CPU's model and ed-l the GPU's */
 const sizeLabel = (v, both = false) => `${v.imgsz} ${t("px")}` + (RANK(v) === 3 ? ` · ${t("forGPU")}`
-  : RANK(v) === 1 ? (both ? ` · ${t("forCPU")}` : "") : ` · ${(v.model || "").slice(3).toUpperCase()}`);
+  : RANK(v) === 1 ? (both ? ` · ${t("forCPU")}` : "") : ` · ${v.model}`);
 const HEAD = { segment: "mask_decoder.onnx", pose: "pose.onnx" };
 const METRIC = { detect: "mDetect", segment: "mSegment", pose: "mPose", classify: "mClassify" };
 
@@ -187,7 +199,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const f3 = (v) => (typeof v === "number" ? v.toFixed(3) : "—");
 function prettyName(id, title) {
   if (id.startsWith("rf100-")) {                     // rf100-chess-pieces-mjzgj -> Chess pieces
-    let n = id.slice(6).replace(/-(?=[a-z0-9]{5}$)(?=.*\d)[a-z0-9]{5}$/, "");
+    let n = id.slice(6).replace(/(?:-(?!(?:types|parts|weeds|board|cells|posts)$)[a-z0-9]{5})$/, "");
     n = n.replace(/-/g, " ").replace(/\bx ray\b/i, "X-ray").replace(/\bmri\b/i, "MRI").replace(/\bpcb\b/i, "PCB");
     return n.charAt(0).toUpperCase() + n.slice(1);
   }
@@ -285,7 +297,7 @@ async function load() {
     });
     renderAll();
     const want = decodeURIComponent(location.hash.slice(1));
-    if (want && want !== "models") openDetail(want);
+    if (want && want !== "models" && want !== "use") openDetail(want);
   } catch (e) {
     $("grid").innerHTML = `<div class="empty err">${esc(t("err"))} (${esc(e.message)}) ·
       <a href="${HF}/${REPO}" target="_blank" rel="noopener">${esc(t("open"))}</a></div>`;
@@ -308,16 +320,11 @@ function renderTasks() {
   $("tasks").innerHTML = [`<button type="button" class="db${S.task ? "" : " on"}" data-task="">${esc(t("tAll"))}</button>`,
     ...have.map((k) => `<button type="button" class="db${S.task === k ? " on" : ""}" data-task="${k}">${esc(t(k))} <small>${count(k)}</small></button>`)].join("");
 }
+/* the headline and lead count what the list holds (Hugging Face unreachable: no count) */
 function renderFacts() {
-  const n = S.datasets.length;
-  // every model, and how many there are of each kind (they add up to it):
-  // ed-s at 320 and 640 px, ed-l at 640, the classifiers at 224
-  const models = S.datasets.reduce((k, d) => k + d.variants.length, 0);
-  const count = (size, rank) => S.datasets.reduce((k, d) => k + d.variants.filter((v) => v.imgsz === size && RANK(v) === rank).length, 0);
-  const kinds = n ? [["ed-s 320", count(320, 1)], ["ed-s 640", count(640, 1)], ["ed-l 640", count(640, 3)], [t("classify") + " 224", count(224, 1)]].filter(([, c]) => c) : [];
-  $("facts").innerHTML = `<div><b>${n || "—"}</b><span>${esc(t("datasets"))}</span></div>
-    <div><b>${models || "—"}</b><span>${esc(t("models"))}</span></div>
-    <div class="split">${kinds.map(([k, c]) => `<span><i>${k}</i>${c}</span>`).join("")}</div>`;
+  const n = S.datasets.reduce((k, d) => k + d.variants.length, 0);
+  $("heroTitle").textContent = t("title").replace("{n}", n || (lang === "ko" ? "500여 " : "500+"));
+  document.querySelector(".hero .lead").textContent = t("lead").replace("{d}", S.datasets.length || (lang === "ko" ? "200여 " : "200+"));
   renderProof();
 }
 /* the COCO models' own numbers, read from the hub's list (the speeds were
@@ -326,13 +333,12 @@ function renderProof() {
   const coco = S.datasets.find((d) => d.id === "coco");
   const at = (name) => coco && coco.variants.find((v) => v.name === name);
   const s640 = at("ed-s-640"), s320 = at("ed-s-320"), l640 = at("ed-l-640");
-  const row = (label, score, note) => `<span><b>${label}</b><i>COCO ${f3(score)} · ${esc(note)}</i></span>`;
-  $("proof").innerHTML = [
+  const row = (label, score, speeds) => `<tr><th scope="row">${esc(label)}</th><td class="num">${f3(score)}</td><td>${speeds.map((x) => `<span>${esc(x)}</span>`).join("")}</td></tr>`;
+  $("proof").innerHTML = coco ? `<table class="speed"><thead><tr><th>${esc(t("thModel"))}</th><th>${esc(t("thScore"))}</th><th>${esc(t("thSpeed"))}</th></tr></thead><tbody>${[
+    s320 && s320.score_int8 != null ? row(`ed-s 320 ${t("int8")}`, s320.score_int8, t("pf320")) : "",
     s640 ? row("ed-s 640", s640.score, t("pf640")) : "",
-    s320 && s320.score_int8 != null ? row("ed-s 320 8bit", s320.score_int8, t("pf320")) : "",
     l640 ? row("ed-l 640", l640.score, t("pfL")) : "",
-    `<span><b>Apache-2.0</b><i>${esc(t("pf3"))}</i></span>`,
-  ].join("");
+  ].join("")}</tbody></table>` : "";
 }
 function renderChips() {
   const count = new Map();
@@ -341,11 +347,16 @@ function renderChips() {
   $("chips").innerHTML = [`<button type="button" class="db${S.cat ? "" : " on"}" data-cat="">${esc(t("all"))} <small>${pool.length}</small></button>`,
     ...ORDER.filter((c) => count.has(c)).map((c) => `<button type="button" class="db${S.cat === c ? " on" : ""}" data-cat="${esc(c)}">${esc(catName(c))} <small>${count.get(c)}</small></button>`)].join("");
 }
-function sc(v, size, label = `${size} ${t("px")}`) {
-  if (!v) return `<div class="sc none"><div class="l">${label}</div><div class="v">—</div><div class="track"></div><div class="i8">&nbsp;</div></div>`;
-  const i8 = typeof v.score_int8 === "number" ? `${esc(t("int8"))} ${f3(v.score_int8)}` : "&nbsp;";
-  return `<div class="sc"><div class="l">${label}</div><div class="v">${f3(v.score)}</div>
-    <div class="track"><div class="fill" style="width:${Math.round((v.score || 0) * 100)}%"></div></div><div class="i8">${i8}</div></div>`;
+function sc(v, label) {
+  if (!v) return "";
+  const i8 = typeof v.score_int8 === "number" ? `<small>${esc(t("int8"))} ${f3(v.score_int8)}</small>` : "";
+  return `<div class="sc"><span>${esc(label)}</span><b>${f3(v.score)}</b>${i8}</div>`;
+}
+function scores(d) {
+  const k = cardTask(d);
+  if (k === "classify") return sc(d.of(k, 224), t("mClassify"));
+  const big = large(d, k);
+  return sc(d.of(k, 320), `320 ${t("px")}`) + sc(d.of(k, 640), `640 ${t("px")}`) + (big ? sc(big, "ed-l 640") : "");
 }
 /* the dataset's picture is its detector's; a mask or keypoint model drew its
    own sample.jpg when it was published, shown when that task is picked */
@@ -357,6 +368,16 @@ function thumbOf(d, task) {
   const v = task && task !== "detect" ? d.of(task, 640) || d.of(task, 320) || d.of(task, 224) : null;
   return sampleOf(d, v) || `${RAW}/${encodeURIComponent(d.id)}/thumb.jpg`;
 }
+const card = (d) => `<button type="button" class="card" data-id="${esc(d.id)}">
+    <span class="thumb"><img loading="lazy" alt="" width="320" height="240" src="${thumbOf(d, S.task)}" onerror="this.remove()"></span>
+    <span class="body"><strong>${esc(d.name)}</strong>
+      <span class="names">${d.classes.length > 3 ? `${esc(d.classes.slice(0, 3).join(", "))} +${d.classes.length - 3}` : esc(d.classes.join(", "))}</span>
+      <span class="scores">${scores(d)}</span>
+      <span class="meta"><span>${esc(shortLicence(d.meta.license))}</span><span>${d.tasks.map((k) => esc(t(k))).join(", ")}</span></span></span></button>`;
+/* how many cards a row holds: a category shows whole rows of them (a phone swipes
+   through one), and the rest behind "see all" */
+const perRow = () => Math.max(1, Math.floor(($("grid").clientWidth + 16) / (216 + 16)));
+const PAGE = 40;
 function renderGrid() {
   const words = S.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const list = S.datasets.filter((d) => (!S.task || d.tasks.includes(S.task)) && (!S.cat || d.category === S.cat)
@@ -364,17 +385,53 @@ function renderGrid() {
   list.sort(S.sort === "score" ? (a, b) => best(b) - best(a)
           : S.sort === "classes" ? (a, b) => b.classes.length - a.classes.length
           : (a, b) => ORDER.indexOf(a.category) - ORDER.indexOf(b.category) || (a.rf || "").localeCompare(b.rf || "") || a.name.localeCompare(b.name));
-  $("grid").innerHTML = list.length ? list.map((d) => `
-    <button type="button" class="card" data-id="${esc(d.id)}" aria-label="${esc(d.name)}">
-      <div class="thumb"><img loading="lazy" alt="" src="${thumbOf(d, S.task)}" onerror="this.remove()">
-        <span class="badge">${esc(catName(d.category))}</span>${d.rf ? `<span class="badge r">${d.rf}</span>` : ""}</div>
-      <div class="body">
-        <div><h3>${esc(d.name)}</h3><div class="names">${d.classes.length} ${esc(t("classes"))} · ${esc(d.classes.slice(0, 6).join(", "))}</div></div>
-        ${((k) => `<div class="scores${large(d, k) ? " three" : ""}">${k === "classify" ? sc(d.of("classify", 224), 224, `224 ${t("px")} · ${t("mClassify")}`) : sc(d.of(k, 320), 320) + (large(d, k) ? sc(d.of(k, 640), 640, `640 ${t("px")} · ${t("forCPU")}`) + sc(large(d, k), 640, sizeLabel(large(d, k))) : sc(d.of(k, 640), 640))}</div>`)(cardTask(d))}
-        <div class="meta"><span>${esc(shortLicence(d.meta.license))}</span><span>${d.tasks.map((k) => esc(t(k))).join(" · ")}</span></div>
-      </div>
-    </button>`).join("") : `<div class="empty">${esc(t("none"))}</div>`;
+  const g = $("grid"); S.cols = perRow();
+  if (!list.length) { g.innerHTML = `<div class="empty">${esc(t("none"))}</div>`; return; }
+  if (!S.cat && !words.length && S.sort === "name") {     // browsing: a shelf a category
+    const phone = matchMedia("(max-width:700px)").matches;
+    g.innerHTML = ORDER.map((c, i) => {
+      const mine = list.filter((d) => d.category === c); if (!mine.length) return "";
+      const n = phone ? 8 : S.cols * (i === 0 ? 2 : 1);
+      return `<section class="shelf"><header><h3>${esc(catName(c))}</h3>${mine.length > n
+        ? `<button type="button" class="all" data-cat="${esc(c)}">${esc(t("seeAll").replace("{n}", mine.length))}</button>` : ""}</header>
+        <div class="cards">${mine.slice(0, n).map(card).join("")}</div></section>`;
+    }).join("");
+    return;
+  }
+  const n = Math.min(list.length, S.page * PAGE);
+  g.innerHTML = `<section class="shelf open"><header><h3>${esc(S.cat ? catName(S.cat) : t("results").replace("{n}", list.length))}</h3>${S.cat ? `<span>${esc(t("results").replace("{n}", list.length))}</span>` : ""}</header>
+    <div class="cards">${list.slice(0, n).map(card).join("")}</div>
+    ${n < list.length ? `<button type="button" class="db more" data-more>${esc(t("more").replace("{n}", Math.min(PAGE, list.length - n)))}</button>` : ""}</section>`;
 }
+let sized; addEventListener("resize", () => { clearTimeout(sized); sized = setTimeout(() => { if (S.datasets.length && perRow() !== S.cols) renderGrid(); }, 150); });
+
+/* ---------- the hero: what the models found in a few pictures ----------
+   samples/samples.json holds each picture's real detections, made once with the
+   model it names; try.html?s=<id> runs that model on it in the browser */
+const PAL = ["#FF3838", "#FF9D97", "#FF701F", "#FFB21D", "#CFD231", "#48F90A", "#92CC17", "#3DDB86", "#1A9334", "#00D4BB", "#2C99A8", "#00C2FF", "#344593", "#6473FF", "#0018EC", "#8438FF", "#520085", "#CB38FF", "#FF95C8", "#FF37C7"];
+const inkOn = (h) => (parseInt(h.slice(1, 3), 16) * .299 + parseInt(h.slice(3, 5), 16) * .587 + parseInt(h.slice(5), 16) * .114 > 150 ? "#111" : "#fff");
+let samples = [], showing = null;
+function drawShow(id, move = true) {
+  const s = samples.find((x) => x.id === id) || samples[0]; if (!s) return;
+  showing = s.id; const pct = (v) => (v * 100).toFixed(2);
+  $("showImg").src = `samples/${s.id}.jpg`; $("showImg").alt = [...new Set(s.dets.map((d) => d.n))].join(", ");
+  document.querySelector(".seen").style.aspectRatio = `${s.w} / ${s.h}`;
+  $("showBox").innerHTML = s.dets.map((d, i) => { const [x1, y1, x2, y2] = d.b; const c = PAL[d.c % PAL.length];
+    return (d.p ? `<path d="M${d.p.map(([x, y]) => `${pct(x)} ${pct(y)}`).join("L")}Z" fill="${c}" fill-opacity=".42" stroke="none"/>` : "")
+      + `<rect x="${pct(x1)}" y="${pct(y1)}" width="${pct(x2 - x1)}" height="${pct(y2 - y1)}" stroke="${c}" pathLength="1" style="--i:${Math.min(i, 24)}"/>`; }).join("");
+  // names on the boxes with room for one; the small ones are told by their colour
+  $("showTag").innerHTML = s.dets.filter((d) => (d.b[2] - d.b[0]) > .085 && (d.b[3] - d.b[1]) > .045).map((d, i) => { const c = PAL[d.c % PAL.length];
+    return `<span style="left:${pct(Math.max(0, d.b[0]))}%;top:${pct(Math.max(.036, d.b[1]))}%;background:${c};color:${inkOn(c)};--i:${i}">${esc(d.n)}</span>`; }).join("");
+  const b = $("showBox"); b.classList.remove("draw"); $("showTag").classList.remove("draw");
+  if (move) { void b.getBoundingClientRect(); b.classList.add("draw"); $("showTag").classList.add("draw"); }
+  const by = new Map(); for (const d of s.dets) by.set(d.n, (by.get(d.n) || 0) + 1);
+  $("showSaid").textContent = `${t("showSaid").replace("{n}", s.dets.length)}: ${[...by].sort((a, c) => c[1] - a[1]).slice(0, 4).map(([k, n]) => (n > 1 ? `${k} ${n}` : k)).join(", ")}${by.size > 4 ? " …" : ""}`;
+  $("showTry").textContent = t("showTry"); $("showTry").href = `try.html?s=${s.id}#${s.ds}/${s.model}`;
+  const [who, lic, url] = s.credit;
+  $("showCredit").innerHTML = `${esc(t("showPic"))}: <a href="${esc(url)}" target="_blank" rel="noopener">${esc(who)}</a>, ${esc(lic)}`;
+  $("picks").innerHTML = samples.map((x) => `<button type="button" data-s="${x.id}" aria-pressed="${x.id === s.id}"><img src="samples/${x.id}.jpg" alt="" width="64" height="64"><span>${esc(t("s" + x.id[0].toUpperCase() + x.id.slice(1)))}</span></button>`).join("");
+}
+fetch("samples/samples.json").then((r) => r.json()).then((s) => { samples = s; $("show").hidden = false; drawShow(s[0].id); }).catch(() => {});
 
 /* ---------- detail ---------- */
 let current = null;
@@ -449,7 +506,7 @@ function drawDetail() {
       <img alt="" src="${sampleOf(d, v) || `${RAW}/${encodeURIComponent(d.id)}/thumb.jpg`}" onerror="this.style.visibility='hidden'">
       <div class="info">
         <div><div class="pb-label">${esc(t("licence"))}</div>${esc(m.license || "")}<div class="hint" style="margin-top:4px">${esc(t("licNote"))}</div></div>
-        <div><div class="pb-label">${esc(t("wLicence"))}</div>${esc(t("wModel"))}<div class="hint" style="margin-top:4px">${esc(t("wFrom"))} ${esc((v.built_from || ["D-FINE (Apache-2.0)", "PP-HGNetV2 from PaddleDetection (Apache-2.0)", ...(v.task === "segment" ? ["MobileSAM (Apache-2.0)"] : [])]).join(", "))} · <a href="https://github.com/themakerrobot/easydetect/blob/main/NOTICE" target="_blank" rel="noopener">NOTICE</a></div></div>
+        <div><div class="pb-label">${esc(t("wLicence"))}</div>${esc(t("wModel").replace("{m}", v.model || "ed-s"))}<div class="hint" style="margin-top:4px">${esc(t("wFrom").replace("{m}", v.model || "ed-s"))} ${esc((v.built_from || ["D-FINE (Apache-2.0)", "PP-HGNetV2 from PaddleDetection (Apache-2.0)", ...(v.task === "segment" ? ["MobileSAM (Apache-2.0)"] : [])]).join(", "))} · <a href="https://github.com/themakerrobot/easydetect/blob/main/NOTICE" target="_blank" rel="noopener">NOTICE</a></div></div>
         ${src ? `<div><div class="pb-label">${esc(t("source"))}</div><a href="${esc(src)}" target="_blank" rel="noopener">${esc(src.replace(/^https?:\/\//, ""))}</a></div>` : ""}
         ${m.attribution ? `<div><div class="pb-label">${esc(t("credit"))}</div>${esc(m.attribution)}</div>` : ""}
         ${m.citation ? `<div><div class="pb-label">${esc(t("cite"))}</div>${esc(m.citation)}</div>` : ""}
@@ -630,7 +687,7 @@ function applyLang() {
   document.documentElement.lang = lang;
   $("lang").textContent = lang === "ko" ? "EN" : "한국어";
   document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = t(e.dataset.t); });
-  document.querySelectorAll("[data-t-html]").forEach((e) => { e.innerHTML = t(e.dataset.tHtml); });
+  if (samples.length) drawShow(showing, false);
   $("q").placeholder = t("search");
   $("sort").innerHTML = `<option value="name">${esc(t("sortName"))}</option><option value="score">${esc(t("sortScore"))}</option><option value="classes">${esc(t("sortClasses"))}</option>`;
   $("sort").value = S.sort;
@@ -638,11 +695,18 @@ function applyLang() {
   if (S.datasets.length) { renderAll(); if ($("detail").open && current) drawDetail(); }
 }
 $("lang").addEventListener("click", () => { lang = lang === "ko" ? "en" : "ko"; try { localStorage.setItem("hub.lang", lang); } catch {} applyLang(); });
-let qt; $("q").addEventListener("input", () => { clearTimeout(qt); qt = setTimeout(() => { S.q = $("q").value; renderGrid(); }, 90); });
-$("sort").addEventListener("change", () => { S.sort = $("sort").value; renderGrid(); });
-$("chips").addEventListener("click", (e) => { const b = e.target.closest(".db"); if (!b) return; S.cat = b.dataset.cat; renderChips(); renderGrid(); });
-$("tasks").addEventListener("click", (e) => { const b = e.target.closest(".db"); if (!b) return; S.task = b.dataset.task; S.cat = ""; renderTasks(); renderChips(); renderGrid(); });
-$("grid").addEventListener("click", (e) => { const c = e.target.closest(".card"); if (c) openDetail(c.dataset.id); });
+let qt; $("q").addEventListener("input", () => { clearTimeout(qt); qt = setTimeout(() => { S.q = $("q").value; S.page = 1; renderGrid(); }, 90); });
+$("sort").addEventListener("change", () => { S.sort = $("sort").value; S.page = 1; renderGrid(); });
+$("chips").addEventListener("click", (e) => { const b = e.target.closest(".db"); if (!b) return; S.cat = b.dataset.cat; S.page = 1; renderChips(); renderGrid(); });
+$("tasks").addEventListener("click", (e) => { const b = e.target.closest(".db"); if (!b) return; S.task = b.dataset.task; S.cat = ""; S.page = 1; renderTasks(); renderChips(); renderGrid(); });
+$("grid").addEventListener("click", (e) => {
+  const c = e.target.closest(".card"); if (c) return openDetail(c.dataset.id);
+  const all = e.target.closest(".all");
+  if (all) { S.cat = all.dataset.cat; S.page = 1; renderChips(); renderGrid(); $("models").scrollIntoView(); return; }
+  if (e.target.closest("[data-more]")) { const at = document.querySelectorAll("#grid .card").length; S.page++; renderGrid(); document.querySelectorAll("#grid .card")[at]?.focus({ preventScroll: true }); }
+});
+$("picks").addEventListener("click", (e) => { const b = e.target.closest("[data-s]"); if (!b) return; const id = b.dataset.s; drawShow(id); document.querySelector(`#picks [data-s="${id}"]`).focus({ preventScroll: true }); });
+$("pip").addEventListener("click", () => copy("pip install easydetect"));
 $("detail").addEventListener("click", (e) => {
   if (e.target === $("detail") || e.target.closest("#close")) return $("detail").close();
   const k = e.target.closest("[data-task]"); if (k) return openDetail(current.d.id, current.v.imgsz, k.dataset.task);

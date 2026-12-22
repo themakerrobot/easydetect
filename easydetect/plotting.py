@@ -72,6 +72,21 @@ def draw_boxes(
     return out
 
 
+def draw_text(img: np.ndarray, text: str, left: int, top: int, scale: float = 0.8) -> int:
+    """Write ``text`` in white on a dark plate, onto ``img`` itself; returns the
+    plate's bottom edge. An outline drawn under the text would not do: glyph
+    widths follow the thickness in OpenCV 5, and the two drift apart."""
+    import cv2
+
+    thick, pad = max(1, round(2 * scale)), max(3, round(8 * scale))
+    (tw, th), base = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, scale, thick)
+    bottom = top + th + base + pad
+    cv2.rectangle(img, (left, top), (left + tw + 2 * pad, bottom), (32, 32, 32), -1)
+    cv2.putText(img, text, (left + pad, top + th + (pad + 1) // 2 + base // 4),
+                cv2.FONT_HERSHEY_SIMPLEX, scale, (255, 255, 255), thick, cv2.LINE_AA)
+    return bottom
+
+
 def draw_masks(img: np.ndarray, masks: np.ndarray, classes, alpha: float = 0.45) -> np.ndarray:
     """Tint each mask with its class colour (a copy of ``img``).
 

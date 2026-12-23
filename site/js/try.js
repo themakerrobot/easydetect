@@ -168,8 +168,9 @@ function drawSamples() {
 async function openSample(id) {
   const s = samples.find((x) => x.id === id); if (!s) return;
   endPad(); stopLive(false); S.sample = id;
-  const img = new Image(); img.src = `samples/${id}.jpg`; await img.decode();
-  const c = grab(img, false);
+  // fetched, not linked: a Space sends its pictures from another address, whose pixels a page may not read
+  const img = new Image(); img.src = URL.createObjectURL(await (await fetch(`samples/${id}.jpg`)).blob()); await img.decode();
+  const c = grab(img, false); URL.revokeObjectURL(img.src);
   const d = S.list.find((x) => x.id === s.ds); const v = d && d.variants.find((x) => x.name === s.model);
   const now = S.src === "hub" ? variant() : null;
   if (v && !(now && S.ds === s.ds && now.task === v.task)) {        // another model: this picture waits for it

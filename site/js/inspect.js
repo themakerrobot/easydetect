@@ -47,8 +47,10 @@ function grab(src, max = 1280) {
   const c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext("2d").drawImage(src, 0, 0, c.width, c.height); return c;
 }
 async function open(source) {
-  const img = new Image(); img.src = typeof source === "string" ? source : URL.createObjectURL(source); await img.decode();
-  const c = grab(img); if (typeof source !== "string") URL.revokeObjectURL(img.src); return c;
+  // fetched, not linked: a Space sends its pictures from another address, whose pixels a page may not read
+  if (typeof source === "string") { const r = await fetch(source); if (!r.ok) throw new Error(`HTTP ${r.status}`); source = await r.blob(); }
+  const img = new Image(); img.src = URL.createObjectURL(source); await img.decode();
+  const c = grab(img); URL.revokeObjectURL(img.src); return c;
 }
 const small = (c) => { const s = document.createElement("canvas"); s.width = s.height = 96; const k = Math.min(c.width, c.height); s.getContext("2d").drawImage(c, (c.width - k) / 2, (c.height - k) / 2, k, k, 0, 0, 96, 96); return s.toDataURL("image/jpeg", .8); };
 const addGood = (c) => S.good.push({ c, thumb: small(c) });

@@ -47,9 +47,14 @@ on those once there are enough.
 * The same camera, distance and light as in use. What changes between pictures
   of good products (a turn, a shade) must be in the good pictures too, or it is
   taken for a defect.
-* 30 or more. Five is the least it takes.
-* When the background moves or the product fills little of the picture, look at
-  a part of it: `check.train("good/", area=(0.2, 0.1, 0.8, 0.9))` (left, top,
+* 30 or more. Five is the least it takes. With fewer than about 48 it also learns
+  from slightly moved, turned and relit copies of them (`vary=`), so a product a
+  little out of place, or a camera that changes its exposure, is still good.
+* Move or turn the product a little between pictures rather than take the same one
+  many times.
+* **Let the product fill about 80% of what is looked at.** The same sensor, the same
+  defects, at 448 px: 80% caught when it filled 80% of the picture's width, 35% at
+  half, 20% at a third. When it is smaller, or the background moves, look at a part: `check.train("good/", area=(0.2, 0.1, 0.8, 0.9))` (left, top,
   right, bottom, as shares).
 * `imgsz=448` by default. 672 finds smaller defects and takes about three times
   as long; 224 is for a Raspberry Pi or a fast line.

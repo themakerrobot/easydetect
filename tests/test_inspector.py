@@ -86,6 +86,27 @@ def test_a_moved_limit_is_saved_with_it(trained, tmp_path):
         Inspector().save(tmp_path / "none.npz")
 
 
+def test_a_few_pictures_that_are_all_alike_still_allow_a_little_movement(tmp_path):
+    """A webcam's: twelve of one thing held still, which then moves or is lit otherwise."""
+    from easydetect.inspector import _moved
+
+    board = np.full((280, 420, 3), (40, 40, 40), np.uint8)
+    board[60:220, 90:330] = (60, 170, 60)
+    noise = np.random.default_rng(0)
+
+    def frame(img):
+        return np.clip(img + noise.normal(0, 3, img.shape), 0, 255).astype(np.uint8)
+
+    check = Inspector(verbose=False)
+    check.train([frame(board) for _ in range(12)], imgsz=SIZE, project=tmp_path)
+    assert check.info["pictures"] == 12 and check.info["copies"] == 3
+    assert check(frame(board))[0].ok and check(frame(board * 0.95))[0].ok
+    near = _moved(board, (0, 0, 420, 280), np.random.default_rng(5))
+    marked = board.copy()
+    marked[120:160, 180:240] = (30, 30, 220)
+    assert check(frame(marked))[0].score > 1.5 * check(frame(near))[0].score
+
+
 def test_only_the_area_is_looked_at(folder, tmp_path):
     check = Inspector(verbose=False)
     check.train(folder, imgsz=SIZE, area=(0, 0, 0.4, 1), project=tmp_path / "runs")

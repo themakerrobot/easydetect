@@ -41,6 +41,11 @@ BANK = 15_000
 ODDEST = 0.003
 #: the limit is what this share of good pictures stay under, each seen against the others
 UNDER = 0.95
+#: good pictures are few or all alike (a webcam's): each is also seen moved a
+#: little, until there are about this many to learn from
+VIEWS = 48
+#: how far a moved copy goes: a share of the side, degrees, a share of size and light
+SHIFT, TURN, ZOOM, LIGHT = 0.08, 10.0, 0.05, 0.12
 #: folder names that hold the good pictures, and those that hold defects
 GOOD = ("good", "ok", "normal", "정상", "양품")
 BAD = ("bad", "ng", "defect", "defects", "anomaly", "불량", "결함")
@@ -246,6 +251,7 @@ class Inspector(PictureModel):
     # ---- learning good products
 
     def train(self, data: str | Path | list, imgsz: int = IMGSZ, area=None, bank: int = BANK,
+              vary: int | None = None,
               project: str | Path = "runs/inspect", name: str = "train", seed: int = 0,
               on_progress=None, **_) -> Path:
         """Learn what good looks like from ``data``: a folder of pictures (or one
@@ -254,7 +260,10 @@ class Inspector(PictureModel):
         ``imgsz`` is a multiple of 14: larger finds smaller defects and takes
         longer (a picture keeps its shape, with as many pixels as that square).
         ``area=(x1, y1, x2, y2)``, each 0 to 1, looks at that part only.
-        Writes ``<project>/<name>/best.npz`` and returns its path."""
+        ``vary`` is how many slightly moved, turned and relit copies of each
+        picture it also learns from, so that a product a little out of place is
+        still good: by default as many as bring the pictures to about 48
+        (``0`` for none). Writes ``<project>/<name>/best.npz`` and returns its path."""
         if isinstance(data, (str, Path)) and Path(data).expanduser().is_dir():
             pictures = split_folder(data)[0]
         else:
@@ -276,12 +285,16 @@ class Inspector(PictureModel):
         stretch = min(max((x2 - x1) / max(y2 - y1, 1), 1 / 3), 3) ** 0.5
         self.shape = tuple(max(round(imgsz * s / PATCH), 5) * PATCH for s in (1 / stretch, stretch))
         rng = np.random.default_rng(seed)
-        keep = max(int(bank) // len(pictures), 1)       # as many patches from every picture
-        kept, whole, total = [[], []], [], len(pictures)
+        given = len(pictures)
+        copies = max(round(VIEWS / given) - 1, 0) if vary is None else max(int(vary), 0)
+        views = [(item, moved) for moved in [False] + [True] * copies for item in pictures]
+        keep = max(int(bank) // len(views), 1)          # as many patches from every picture
+        kept, whole, total = [[], []], [], len(views)
         # the limit is set on up to 100 pictures: enough, and quick
         judged = set(rng.permutation(total)[:100].tolist())
-        for i, item in enumerate(pictures):
-            seen = self._patches(self._read(item))
+        for i, (item, moved) in enumerate(views):
+            img = self._read(item)
+            seen = self._patches(_moved(img, self._pixels(img), rng) if moved else img)
             pick = rng.permutation(len(seen[0]))[:keep]
             for part, patches in zip(kept, seen, strict=True):
                 part.append(patches[pick])
@@ -290,7 +303,7 @@ class Inspector(PictureModel):
                 on_progress(i + 1, total)
         self._banks = [np.concatenate(part).astype(np.float32) for part in kept]
         # each good picture against the others: what good ones differ by
-        apart = [_cross(part, [w and w[k] for w in whole], cosine=k == 0)
+        apart = [_cross(part, [w and w[k] for w in whole], given, cosine=k == 0)
                  for k, part in enumerate(kept)]
         self._norms = [[float(d.mean()), float(max(d.std(), 1e-6))] for d in apart]
         scores = np.array([_score(h) for h in sum(
@@ -299,11 +312,11 @@ class Inspector(PictureModel):
         self.info = {"kind": self.kind, "imgsz": self.imgsz, "shape": list(self.shape),
                      "limit": self.limit, "norms": self._norms,
                      "good": [round(float(s), 3) for s in sorted(scores)],
-                     "area": list(area) if area else None, "pictures": total,
+                     "area": list(area) if area else None, "pictures": given, "copies": copies,
                      "network": "inspector/patches"}
         path = self.save(Path(project).expanduser() / name / "best.npz")
         if self.verbose:
-            print(f"learnt {total} good pictures at {self.imgsz} px: {path}")
+            print(f"learnt {given} good pictures at {self.imgsz} px: {path}")
         return path
 
     def save(self, path: str | Path) -> Path:
@@ -367,6 +380,21 @@ class Inspector(PictureModel):
         return f"Inspector({what}, {self.imgsz} px)"
 
 
+def _moved(img: np.ndarray, area: tuple[int, int, int, int],
+           rng: np.random.Generator) -> np.ndarray:
+    """``img`` as if the product in ``area`` lay a little elsewhere under slightly
+    other light: moved by a share of the area, not of the whole picture."""
+    import cv2
+
+    h, w = img.shape[:2]
+    x1, y1, x2, y2 = area
+    turn, zoom, right, down, light = rng.uniform(-1, 1, 5)
+    where = cv2.getRotationMatrix2D(((x1 + x2) / 2, (y1 + y2) / 2), turn * TURN, 1 + zoom * ZOOM)
+    where[:, 2] += right * SHIFT * (x2 - x1), down * SHIFT * (y2 - y1)
+    out = cv2.warpAffine(img, where, (w, h), borderMode=cv2.BORDER_REFLECT)
+    return cv2.convertScaleAbs(out, alpha=1 + light * LIGHT)
+
+
 def _distance(patches: np.ndarray, bank: np.ndarray, cosine: bool,
               chunk: int = 1024) -> np.ndarray:
     """How far each patch is from the closest one in ``bank``: 1 - cosine
@@ -384,14 +412,15 @@ def _distance(patches: np.ndarray, bank: np.ndarray, cosine: bool,
     return np.concatenate(out)
 
 
-def _cross(kept: list[np.ndarray], whole: list, cosine: bool) -> np.ndarray:
-    """``(pictures, patches)``: each good picture's distances from the *other*
-    good pictures (those of ``whole`` that are not None)."""
-    out, folds = {}, min(FOLDS, len(kept))
+def _cross(kept: list[np.ndarray], whole: list, given: int, cosine: bool) -> np.ndarray:
+    """``(views, patches)``: each good view's distances from those of *other*
+    good pictures (the views of ``whole`` that are not None). View ``i`` is of
+    picture ``i % given``: a picture is never measured against its own copies."""
+    out, folds = {}, min(FOLDS, given)
     for fold in range(folds):
-        others = np.concatenate([k for i, k in enumerate(kept) if i % folds != fold])
-        for i in range(fold, len(kept), folds):
-            if whole[i] is not None:
+        others = np.concatenate([k for i, k in enumerate(kept) if i % given % folds != fold])
+        for i in range(len(kept)):
+            if i % given % folds == fold and whole[i] is not None:
                 out[i] = _distance(whole[i].astype(np.float32), others.astype(np.float32), cosine)
     return np.stack([out[i] for i in sorted(out)])
 

@@ -10,6 +10,7 @@
 .verdict .db:hover{background:#fff;color:#8E1D17}
 .verdict.ok{background:#1E7A46}
 .verdict.ng{background:#B3261E}
+.verdict.wait{background:#3A4A54}
 .insp .drop .acts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:22px}
 .insp .drop .db{padding:13px 22px;font-size:16px;border-radius:12px}
 .insp .drop .db.go{background:var(--light);border-color:var(--light);color:#06222E;font-weight:800}

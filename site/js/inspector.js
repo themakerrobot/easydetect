@@ -14,12 +14,41 @@ const SHIFT = .08, TURN = 10, ZOOM = .05, LIGHT = .12;
     under slightly other light: moved by a share of the area, not of the picture. */
 export function moved(src, [x1, y1, x2, y2] = [0, 0, 1, 1]) {
   const w = src.width, h = src.height, u = () => Math.random() * 2 - 1, c = document.createElement("canvas"); c.width = w; c.height = h;
-  const g = c.getContext("2d"), z = 1 + u() * ZOOM; g.filter = `brightness(${1 + u() * LIGHT})`;
+  const g = c.getContext("2d"), z = 1 + u() * ZOOM, light = u() * LIGHT;
   const cx = (x1 + x2) / 2 * w, cy = (y1 + y2) / 2 * h; g.translate(cx + u() * SHIFT * (x2 - x1) * w, cy + u() * SHIFT * (y2 - y1) * h); g.rotate(u() * TURN * Math.PI / 180); g.scale(z, z); g.translate(-cx, -cy);
   for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) {          // the edges mirrored, not black
     g.save(); g.translate(i ? (i > 0 ? 2 * w : 0) : 0, j ? (j > 0 ? 2 * h : 0) : 0); g.scale(i ? -1 : 1, j ? -1 : 1); g.drawImage(src, 0, 0); g.restore();
   }
+  // lighter or darker by drawing over it: Safari has no canvas filters
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = Math.abs(light);
+  if (light > 0) { g.globalCompositeOperation = "lighter"; g.drawImage(c, 0, 0); } else g.fillRect(0, 0, w, h);
   return c;
+}
+
+/* 24 x 24 pixels with the light evened out: enough to see that something moved */
+export function glimpse(src) {
+  const s = document.createElement("canvas"); s.width = s.height = 24; const g = s.getContext("2d", { willReadFrequently: true }); g.imageSmoothingQuality = "high"; g.drawImage(src, 0, 0, 24, 24);
+  const p = g.getImageData(0, 0, 24, 24).data, v = []; for (let i = 0; i < p.length; i += 4) v.push(p[i], p[i + 1], p[i + 2]);
+  const m = v.reduce((x, y) => x + y, 0) / v.length || 1; return v.map((x) => x / m);
+}
+export const apart = (a, b) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.length;
+
+/** The webcam's answers, evened out (inspector.py's Steady): the looks of the last
+    second are averaged while nothing moves, and nothing is judged while it does. */
+const LOOKS = 5, WITHIN = 1000, STIR = .02, PATIENCE = 1500;
+export class Steady {
+  constructor() { this.last = null; this.since = null; this.looks = []; }
+  /** Is something moving in ``src``? Not more than a second and a half (a camera held by hand). */
+  moving(src) {
+    const seen = glimpse(src), now = performance.now(), moved = this.last && apart(seen, this.last) > STIR; this.last = seen;
+    if (!moved) { this.since = null; return false; }
+    this.looks = []; this.since ??= now; return now - this.since < PATIENCE;
+  }
+  even(r) {
+    const now = performance.now(), fresh = this.looks.filter((x) => now - x.at < WITHIN); this.looks = [...fresh.slice(1 - LOOKS), { at: now, heat: r.heat }];
+    const heat = r.heat.map((_, i) => this.looks.reduce((s, x) => s + x.heat[i], 0) / this.looks.length), s = score(heat);
+    return { ...r, heat, score: s, ok: s <= 1 };
+  }
 }
 
 /* the closest of a memory's columns to each row of q, as two small ONNX files:
@@ -42,8 +71,16 @@ export class Inspector {
     me.net = await open(bytes);
     const small = (s) => open(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)));
     me.alike = await small(ALIKE); me.nearest = await small(NEAREST);
-    me.side = gpu ? 448 : 280; me.views = gpu ? 48 : 24;
+    me.side = gpu ? 448 : await me.sideFor(); me.views = gpu ? 48 : 24;
     return me;
+  }
+
+  /** The size a CPU looks at in about a second: with a few cores (threads.js), 448 px. */
+  async sideFor() {
+    if (!self.crossOriginIsolated) return 280;
+    let took = Infinity; const x = new this.ort.Tensor("float32", new Float32Array(3 * 280 * 280), [1, 3, 280, 280]);
+    for (let i = 0; i < 3; i++) { const at = performance.now(); await this.net.run({ images: x }); took = Math.min(took, performance.now() - at); }
+    return took < 380 ? 448 : took < 700 ? 336 : 280;
   }
 
   /** How many moved copies of each of ``n`` pictures to learn from besides. */
@@ -131,21 +168,23 @@ export function drawInspection(c, src, { heat, cols, rows, ok }, [ax, ay, bx, by
   for (const [x1, y1, x2, y2] of spots(heat, cols, rows)) g.strokeRect(X + x1 / cols * W, Y + y1 / rows * H, (x2 - x1) / cols * W, (y2 - y1) / rows * H);
 }
 
+const ALONE = 1.5;
 /** Boxes, in patches, around the touching patches over the limit. */
 function spots(heat, cols, rows) {
   const n = cols * rows, seen = new Uint8Array(n), out = [];
   for (let s = 0; s < n; s++) {
     if (seen[s] || heat[s] <= 1) continue;
-    const todo = [s]; seen[s] = 1; let x1 = cols, y1 = rows, x2 = 0, y2 = 0;
+    const todo = [s]; seen[s] = 1; let size = 0, top = 0, x1 = cols, y1 = rows, x2 = 0, y2 = 0;
     while (todo.length) {
-      const i = todo.pop(), x = i % cols, y = (i - x) / cols;
+      const i = todo.pop(), x = i % cols, y = (i - x) / cols; size++; top = Math.max(top, heat[i]);
       x1 = Math.min(x1, x); y1 = Math.min(y1, y); x2 = Math.max(x2, x + 1); y2 = Math.max(y2, y + 1);
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         const a = x + dx, b = y + dy, j = b * cols + a;
         if (a >= 0 && b >= 0 && a < cols && b < rows && !seen[j] && heat[j] > 1) { seen[j] = 1; todo.push(j); }
       }
     }
-    out.push([x1, y1, x2, y2]);
+    out.push([x1, y1, x2, y2, size, top]);
   }
-  return out;
+  // beside a defect a few single patches are just over 1: tinted, not boxed
+  const first = Math.max(...out.map((o) => o[5])); return out.filter((o) => o[4] > 1 || o[5] >= Math.min(ALONE, first));
 }

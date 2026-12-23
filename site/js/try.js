@@ -1,6 +1,7 @@
 // Apache-2.0
 /* The "try it" page: pick a hub model (or drop your own .onnx), then a picture,
    a video or the webcam. Everything runs in this page (js/engine.js). */
+import { threads } from "./threads.js";
 import { runtime, preferred, fetchModel, headKind, Model, render, colour, topk, live as live$, ENCODER, SAM_DECODER, POSE } from "./engine.js";
 
 const REPO = "leeyunjai/easydetect-hub";
@@ -637,3 +638,4 @@ window.addEventListener("hashchange", () => {
 
 applyLang();
 loadList();
+threads();

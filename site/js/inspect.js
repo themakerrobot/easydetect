@@ -1,7 +1,8 @@
 // Apache-2.0
 /* inspect.html: show it good products (pictures or the webcam), then it says
    good or defect and where. js/inspector.js does the looking. */
-import { Inspector, drawInspection, moved } from "./inspector.js";
+import { threads } from "./threads.js";
+import { Inspector, Steady, apart, drawInspection, glimpse, moved } from "./inspector.js";
 
 const $ = (id) => document.getElementById(id);
 const T = {
@@ -15,12 +16,12 @@ const T = {
     sayLearn: "Learning what a good product looks like. Leave it as it is.", sayCam: "Put a product inside the frame.", sayTest: "Choose pictures to inspect, or turn on the webcam.",
     shapes: ["Square", "Wide", "Tall", "Whole"], here: "Fill the dashed line with the product", shoot: "Take one (space bar)", auto: "One every 3 s", autoOn: "In {0} · stop", learn: "Learn", again: "Take more", isGood: "This one is good", isGoodDone: "Added to the good pictures; learning again.",
     s1: "Good products", s1Hint: "Only what is inside the frame. The product should fill about 80% of it.", goodPick: "Choose pictures", drop: "Remove", left: "about {0} s left",
-    learnt: "Learnt {0} good pictures.", slow: "Without a GPU this browser looks at 280 px, so small flaws may be missed; Python and the lab look at 448.",
+    learnt: "Learnt {0} good pictures.", slow: "This browser is slow without a GPU, so it looks at {0} px and may miss small flaws; Python and the lab look at 448.",
     s3: "Inspected pictures", testPick: "Inspect pictures", strict: "Strictness", strictHint: "Right: stops more. Left: lets more through.",
     privacy: "Pictures are processed in this browser only: nothing is uploaded. The network (50 MB) is downloaded once and stays in the browser.",
-    ok: "Good", ng: "Defect", score: "score {0}, over 1 is a defect", loading: "Downloading the network", starting: "Starting", looking: "Looking at the good ones", limit: "Setting the limit",
+    ok: "Good", ng: "Defect", wait: "Moving", waitHint: "It is judged once it is still.", score: "score {0}, over 1 is a defect", loading: "Downloading the network", starting: "Starting", looking: "Looking at the good ones", limit: "Setting the limit",
     codeHead: "The same thing in Python", c1: "# a folder of good pictures", c2: "# webcam",
-    camErr: "Could not open the webcam: ", err: "Could not load: ", credit: "Sample pictures: VisA (Zou et al., ECCV 2022), CC BY 4.0. None of the ones inspected were learnt from.",
+    camErr: "Could not open the webcam: ", camGone: "The webcam was disconnected.", err: "Could not load: ", credit: "Sample pictures: VisA (Zou et al., ECCV 2022), CC BY 4.0. None of the ones inspected were learnt from.",
   },
   ko: {
     navModels: "모델", navTry: "웹에서 해 보기", navTryS: "해 보기", navInspect: "불량 검사", navInspectS: "검사", navUse: "코드로 쓰기",
@@ -32,12 +33,12 @@ const T = {
     sayLearn: "정상 제품을 익히는 중입니다. 그대로 두십시오.", sayCam: "틀 안에 검사할 제품을 놓으십시오.", sayTest: "검사할 사진을 고르거나 웹캠을 켜십시오.",
     shapes: ["정사각", "가로", "세로", "전체"], here: "점선을 채우도록 제품을 놓으십시오", shoot: "한 장 찍기 (스페이스바)", auto: "3초마다 자동", autoOn: "{0}초 뒤 · 멈추기", learn: "배우기", again: "정상 더 찍기", isGood: "이건 정상입니다", isGoodDone: "정상 사진에 넣고 다시 배웁니다.",
     s1: "정상 제품", s1Hint: "틀 안쪽만 배웁니다. 제품이 틀의 80%쯤을 채워야 잘 찾습니다.", goodPick: "사진 고르기", drop: "빼기", left: "약 {0}초 남음",
-    learnt: "정상 사진 {0}장을 배웠습니다.", slow: "이 브라우저는 GPU를 쓰지 못해 280px로 봅니다. 작은 흠집은 놓칠 수 있으며, 파이썬과 lab은 448px로 봅니다.",
+    learnt: "정상 사진 {0}장을 배웠습니다.", slow: "이 브라우저는 GPU를 쓰지 못하고 느려 {0}px로 봅니다. 작은 흠집은 놓칠 수 있으며, 파이썬과 lab은 448px로 봅니다.",
     s3: "검사한 사진", testPick: "사진으로 검사", strict: "엄격함", strictHint: "오른쪽은 더 엄격하게, 왼쪽은 더 너그럽게 판정합니다.",
     privacy: "사진은 이 브라우저 안에서만 처리되며, 어디에도 업로드되지 않습니다. 모델(50 MB)은 최초 1회 내려받아 브라우저에 저장됩니다.",
-    ok: "정상", ng: "불량", score: "점수 {0}, 1을 넘으면 불량", loading: "모델을 받는 중", starting: "준비 중", looking: "정상 제품을 보는 중", limit: "기준을 정하는 중",
+    ok: "정상", ng: "불량", wait: "움직이는 중", waitHint: "멈추면 판정합니다.", score: "점수 {0}, 1을 넘으면 불량", loading: "모델을 받는 중", starting: "준비 중", looking: "정상 제품을 보는 중", limit: "기준을 정하는 중",
     codeHead: "파이썬에서도 똑같이", c1: "# 정상 사진 폴더", c2: "# 웹캠",
-    camErr: "웹캠을 열지 못했습니다: ", err: "불러오지 못했습니다: ", credit: "예시 사진: VisA (Zou et al., ECCV 2022), CC BY 4.0. 검사한 사진은 배울 때 쓰지 않았습니다.",
+    camErr: "웹캠을 열지 못했습니다: ", camGone: "웹캠 연결이 끊겼습니다.", err: "불러오지 못했습니다: ", credit: "예시 사진: VisA (Zou et al., ECCV 2022), CC BY 4.0. 검사한 사진은 배울 때 쓰지 않았습니다.",
   },
 };
 let lang = (() => { try { return localStorage.getItem("hub.lang"); } catch { return null; } })()
@@ -83,11 +84,11 @@ function frameOf(ratio, w, h) {
   let fh = .86, fw = fh * h / w * ratio; if (fw > .92) { fh *= .92 / fw; fw = .92; }
   return [.5 - fw / 2, .5 - fh / 2, .5 + fw / 2, .5 + fh / 2];
 }
-function drawArea(a, guide = false) {
+function drawArea(a, guide = false, grips = true) {
   const o = $("out"), g = o.getContext("2d"), [x1, y1, x2, y2] = a, w = o.width, h = o.height;
   g.fillStyle = "rgba(5,17,24,.62)"; g.beginPath(); g.rect(0, 0, w, h); g.rect(x1 * w, y1 * h, (x2 - x1) * w, (y2 - y1) * h); g.fill("evenodd");
   g.strokeStyle = "#7FE3FF"; g.lineWidth = Math.max(3, w / 220); g.strokeRect(x1 * w, y1 * h, (x2 - x1) * w, (y2 - y1) * h);
-  g.fillStyle = "#7FE3FF"; for (const x of [x1, x2]) for (const y of [y1, y2]) { g.beginPath(); g.arc(x * w, y * h, w / 90, 0, 7); g.fill(); }
+  g.fillStyle = "#7FE3FF"; if (grips) for (const x of [x1, x2]) for (const y of [y1, y2]) { g.beginPath(); g.arc(x * w, y * h, w / 90, 0, 7); g.fill(); }
   if (!guide) return;                                  // the product should reach about this far
   const px = (x2 - x1) * w * .1, py = (y2 - y1) * h * .1; g.setLineDash([w / 60, w / 90]); g.lineWidth = Math.max(2, w / 400); g.strokeStyle = "rgba(255,255,255,.85)";
   g.strokeRect(x1 * w + px, y1 * h + py, (x2 - x1) * w - 2 * px, (y2 - y1) * h - 2 * py); g.setLineDash([]);
@@ -95,11 +96,8 @@ function drawArea(a, guide = false) {
   g.fillText(t("here"), (x1 + x2) / 2 * w, y1 * h + py + w / 80); g.shadowBlur = 0; g.textAlign = "start"; g.textBaseline = "alphabetic";
 }
 const addGood = (c) => S.good.push({ c, thumb: small(view(c)) });
-/* is this almost the picture before it? 24 x 24 greys of the frame, light evened out */
-function alike(a, b) {
-  const grey = (c) => { const s = document.createElement("canvas"); s.width = s.height = 24; const g = s.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(view(c), 0, 0, 24, 24); const p = g.getImageData(0, 0, 24, 24).data, v = []; for (let i = 0; i < p.length; i += 4) v.push(p[i] + p[i + 1] + p[i + 2]); const m = v.reduce((x, y) => x + y, 0) / v.length || 1; return v.map((x) => x / m); };
-  const x = grey(a), y = grey(b); return x.reduce((s, v, i) => s + Math.abs(v - y[i]), 0) / x.length < .035;
-}
+/* is this almost the picture before it? 24 x 24 pixels of the frame, light evened out */
+const alike = (a, b) => apart(glimpse(view(a)), glimpse(view(b))) < .035;
 
 async function tool() {
   if (S.tool) return S.tool;
@@ -140,6 +138,7 @@ function verdict(r) {
   const v = $("verdict"); v.hidden = !r; if (!r) return;
   $("isGood").hidden = r.ok; v.className = `verdict ${r.ok ? "ok" : "ng"}`; v.children[0].textContent = t(r.ok ? "ok" : "ng"); v.children[1].textContent = t("score", r.score.toFixed(2));
 }
+function waiting() { const v = $("verdict"); v.hidden = false; $("isGood").hidden = true; v.className = "verdict wait"; v.children[0].textContent = t("wait"); v.children[1].textContent = t("waitHint"); }
 function show(src, r, area) { $("hello").hidden = true; $("out").hidden = false; if (r) drawInspection($("out"), src, r, area); else { const o = $("out"); o.width = src.width || src.videoWidth; o.height = src.height || src.videoHeight; o.getContext("2d").drawImage(src, 0, 0, o.width, o.height); } verdict(r); }
 
 /* which of the three steps this is, and the one thing to do now */
@@ -165,7 +164,7 @@ function draw() {
   $("goodN").textContent = S.good.length || "";
   $("goods").innerHTML = S.good.map((g, i) => `<button type="button" data-g="${i}" title="${t("drop")}" aria-label="${t("drop")}"><img alt="" src="${g.thumb}"></button>`).reverse().join("");
   $("goodHint").hidden = !!S.learnt;
-  $("learnt").textContent = S.learnt ? t("learnt", S.learnt) + (S.tool.gpu ? "" : " " + t("slow")) : "";
+  $("learnt").textContent = S.learnt ? t("learnt", S.learnt) + (S.tool.side >= 448 ? "" : " " + t("slow", S.tool.side)) : "";
   $("testBox").hidden = !S.tests.length;
   $("tests").innerHTML = S.tests.map((x, i) => { const r = x.r && judge(x.r); return `<button type="button" data-i="${i}" class="${r ? (r.ok ? "ok" : "ng") : ""}" aria-pressed="${i === S.at}"><img alt="" src="${x.thumb}">${r ? `<span>${t(r.ok ? "ok" : "ng")}</span>` : ""}</button>`; }).join("");
   if (!S.cam && S.learnt && S.tests[S.at]) { const x = S.tests[S.at]; if (x.r) show(view(x.c), judge(x.r)); else show(view(x.c), null); }
@@ -181,10 +180,17 @@ async function camera() {
     S.cam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
   } catch (e) { toast(t("camErr") + (e.message || e.name)); return; }
   const v = $("vid"); v.srcObject = S.cam; await v.play(); if (!S.area && !S.learnt) setArea(frameOf(1, v.videoWidth, v.videoHeight)); draw();
-  const mine = S.cam;
+  const mine = S.cam; let steady = null;
+  mine.getVideoTracks()[0].onended = () => { if (S.cam === mine) { toast(t("camGone")); camera(); } };
   while (S.cam === mine) {                             // what the camera sees, inspected once it has learnt
-    if (S.learnt && !S.busy) { const c = grab(v, 1280), r = judge(await S.tool.check(view(c))); if (S.cam !== mine) break; if (S.learnt) { S.frame = c; show(c, r, S.area || undefined); } }
+    if (S.learnt && !S.busy) {
+      const c = grab(v, 1280), part = view(c); steady ??= new Steady();
+      if (steady.moving(part)) { show(c, null); drawArea(S.area || [0, 0, 1, 1], false, false); waiting(); await new Promise((r) => setTimeout(r, 120)); continue; }
+      let r; try { r = steady.even(await S.tool.check(part)); } catch (e) { console.error(e); if (S.cam === mine) { toast(t("err") + (e.message || e)); camera(); } break; }
+      if (S.cam !== mine) break; if (S.learnt) { S.frame = c; show(c, judge(r), S.area || undefined); }
+    }
     else if (v.videoWidth) { show(v, null); const a = S.drag || S.area; if (a) drawArea(a, !S.drag && !S.learning); }
+    if (!S.learnt) steady = null;
     await new Promise(requestAnimationFrame);
   }
 }
@@ -257,3 +263,4 @@ $("stage").addEventListener("drop", async (e) => {
 function words() { document.documentElement.lang = lang; document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = t(e.dataset.t); }); $("lang").textContent = lang === "ko" ? "EN" : "한국어"; if (S.tests.length) $("credit").textContent = t("credit"); auto(false); draw(); }
 $("lang").onclick = () => { lang = lang === "ko" ? "en" : "ko"; try { localStorage.setItem("hub.lang", lang); } catch {} words(); };
 words();
+threads();

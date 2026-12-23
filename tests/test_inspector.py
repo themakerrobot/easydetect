@@ -222,3 +222,13 @@ def test_looks_older_than_a_second_are_forgotten(clock):
     looks(steady, clock, [(product(0), 0.4)] * 3)
     clock.now += 5
     assert looks(steady, clock, [(product(0), 1.4)])[0].score == pytest.approx(1.4)
+
+
+def test_a_lone_patch_just_over_the_limit_is_not_boxed_beside_a_defect():
+    heat = np.full((10, 10), 0.5)
+    heat[2:4, 2:4], heat[8, 8], heat[8, 1] = 4.0, 1.1, 2.0
+    found = InspectResult(heat, (0, 0, 100, 100), None).regions
+    assert [r["score"] for r in found] == [4.0, 2.0]
+    heat[:] = 0.5
+    heat[8, 8] = 1.1                        # the only one: it is what the score says
+    assert len(InspectResult(heat, (0, 0, 100, 100), None).regions) == 1

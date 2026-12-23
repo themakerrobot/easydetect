@@ -58,6 +58,8 @@ FOLDS = 5
 #: live pictures: how many looks at one still scene are averaged, over how many
 #: seconds, and how far two looks (24 x 24 pixels) are apart when it moved
 LOOKS, WITHIN, STIR = 5, 1.0, 0.02
+#: a single patch is boxed from here (beside a defect a few are just over 1)
+ALONE = 1.5
 #: seconds a scene may go on moving before it is judged all the same
 PATIENCE = 1.5
 
@@ -118,12 +120,16 @@ class InspectResult(PictureResult):
         x1, y1, x2, y2 = self.area
         rows, cols = self.heat.shape
         sx, sy = (x2 - x1) / cols, (y2 - y1) / rows
-        out = []
+        out, sizes = [], []
         for i in range(1, count):
             x, y, w, h = stats[i, :4]
             box = [x1 + x * sx, y1 + y * sy, x1 + (x + w) * sx, y1 + (y + h) * sy]
             out.append({"box": [round(float(v), 1) for v in box],
                         "score": round(float(self.heat[labels == i].max()), 3)})
+            sizes.append(int(stats[i, 4]))
+        first = max((r["score"] for r in out), default=0)
+        out = [r for r, n in zip(out, sizes, strict=True)
+               if n > 1 or r["score"] >= min(ALONE, first)]
         return sorted(out, key=lambda r: -r["score"])
 
     def summary(self) -> dict:

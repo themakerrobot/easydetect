@@ -8,10 +8,15 @@ const T = {
   en: {
     navModels: "Models", navTry: "Try it on the web", navTryS: "Try it", navInspect: "Defect inspection", navInspectS: "Inspect", navUse: "Use in code",
     hello: "Show it good products. It finds the defects.", hello2: "No pictures of defects and no labels. Everything runs in this browser.",
-    demo: "See it on a robot sensor", camOn: "Turn on the webcam", camOff: "Stop the webcam",
-    s1: "1. Good products", s1Hint: "Five or more, taken from the same place under the same light.", goodPick: "Choose pictures", drop: "Remove", here: "Fill the dashed line with the product", tip: "Drag around the product: only that part is learnt and inspected.", tipSet: "Only inside the frame is learnt and inspected. The product should fill about 80% of it. Drag to move or resize the frame.", whole: "Whole picture", redo: "Change the part looked at", shoot: "Take one", auto: "One every 3 seconds", autoOn: "Next in {0}. Press to stop", shotHint: "Move or turn the product a little between pictures. The space bar takes one too. Then press Learn.",
-    s2: "2. Learn what good is", learn: "Learn", learnt: "Learnt {0} good pictures.", few: "{0} more needed.", slow: "Without a GPU this browser looks at 280 px, so small flaws may be missed; Python and the lab look at 448.",
-    s3: "3. Inspect", testPick: "Choose pictures", strict: "Strictness",
+    demo: "See it on a robot sensor", startCam: "Start with the webcam", camOn: "Turn on the webcam", camOff: "Stop the webcam", from: "Pictures from",
+    f1: "Good products", f2: "Learn", f3: "Inspect",
+    say0: "Put a good product inside the dashed line, then press the shutter.", say1: "Move or turn it a little and take another.", say5: "Enough to learn from. Ten make it more accurate.", say10: "That is plenty. Press Learn.",
+    sayAlike: "Almost the same picture as the last. Move the product a little first.", sayPics: "Drag a frame around the product: only the inside is learnt and inspected.", sayFew: "{0} more pictures of good products are needed.",
+    sayLearn: "Learning what a good product looks like. Leave it as it is.", sayCam: "Put a product inside the frame.", sayTest: "Choose pictures to inspect, or turn on the webcam.",
+    shapes: ["Square", "Wide", "Tall", "Whole"], here: "Fill the dashed line with the product", shoot: "Take one (space bar)", auto: "One every 3 s", autoOn: "In {0} · stop", learn: "Learn", again: "Take them again",
+    s1: "Good products", s1Hint: "Only what is inside the frame. The product should fill about 80% of it.", goodPick: "Choose pictures", drop: "Remove", left: "about {0} s left",
+    learnt: "Learnt {0} good pictures.", slow: "Without a GPU this browser looks at 280 px, so small flaws may be missed; Python and the lab look at 448.",
+    s3: "Inspected pictures", testPick: "Inspect pictures", strict: "Strictness", strictHint: "Right: stops more. Left: lets more through.",
     privacy: "Pictures are processed in this browser only: nothing is uploaded. The network (50 MB) is downloaded once and stays in the browser.",
     ok: "Good", ng: "Defect", score: "score {0}, over 1 is a defect", loading: "Downloading the network", starting: "Starting", looking: "Looking at the good ones", limit: "Setting the limit",
     codeHead: "The same thing in Python", c1: "# a folder of good pictures", c2: "# webcam",
@@ -20,10 +25,15 @@ const T = {
   ko: {
     navModels: "모델", navTry: "웹에서 해 보기", navTryS: "해 보기", navInspect: "불량 검사", navInspectS: "검사", navUse: "코드로 쓰기",
     hello: "정상 제품만 보여 주면 불량을 찾습니다", hello2: "불량 사진도 라벨도 필요 없습니다. 모두 이 브라우저 안에서 실행됩니다.",
-    demo: "로봇 센서로 먼저 보기", camOn: "웹캠 켜기", camOff: "웹캠 끄기",
-    s1: "1. 정상 제품", s1Hint: "같은 자리, 같은 조명에서 찍은 사진 5장 이상이 필요합니다.", goodPick: "사진 고르기", drop: "빼기", here: "점선을 채우도록 제품을 놓으십시오", tip: "제품만 들어오도록 끌어서 틀을 정하십시오. 그 부분만 배우고 검사합니다.", tipSet: "틀 안쪽만 배우고 검사합니다. 제품이 틀의 80%쯤을 채워야 잘 찾습니다. 끌면 틀이 바뀝니다.", whole: "전체 보기", redo: "볼 부분 다시 정하기", shoot: "한 장 찍기", auto: "3초마다 한 장씩", autoOn: "{0}초 뒤 촬영, 누르면 멈춤", shotHint: "한 장 찍을 때마다 제품을 조금씩 옮기거나 돌려 주십시오. 스페이스바로도 찍습니다. 다 찍은 뒤 배우기를 누르십시오.",
-    s2: "2. 정상 배우기", learn: "배우기", learnt: "정상 사진 {0}장을 배웠습니다.", few: "{0}장이 더 필요합니다.", slow: "이 브라우저는 GPU를 쓰지 못해 280px로 봅니다. 작은 흠집은 놓칠 수 있으며, 파이썬과 lab은 448px로 봅니다.",
-    s3: "3. 검사", testPick: "사진 고르기", strict: "엄격함",
+    demo: "로봇 센서 예시 보기", startCam: "웹캠으로 시작하기", camOn: "웹캠 켜기", camOff: "웹캠 끄기", from: "사진 넣기",
+    f1: "정상 찍기", f2: "배우기", f3: "검사",
+    say0: "점선 안에 정상 제품을 놓고 셔터를 누르십시오.", say1: "조금 옮기거나 돌려 놓고 또 찍으십시오.", say5: "이제 배울 수 있습니다. 10장을 채우면 더 정확합니다.", say10: "충분합니다. 배우기를 누르십시오.",
+    sayAlike: "방금과 거의 같은 장면입니다. 제품을 조금 옮긴 뒤 찍으십시오.", sayPics: "제품만 들어오도록 끌어서 틀을 정하십시오. 틀 안쪽만 배우고 검사합니다.", sayFew: "정상 사진이 {0}장 더 필요합니다.",
+    sayLearn: "정상 제품을 익히는 중입니다. 그대로 두십시오.", sayCam: "틀 안에 검사할 제품을 놓으십시오.", sayTest: "검사할 사진을 고르거나 웹캠을 켜십시오.",
+    shapes: ["정사각", "가로", "세로", "전체"], here: "점선을 채우도록 제품을 놓으십시오", shoot: "한 장 찍기 (스페이스바)", auto: "3초마다 자동", autoOn: "{0}초 뒤 · 멈추기", learn: "배우기", again: "정상 다시 찍기",
+    s1: "정상 제품", s1Hint: "틀 안쪽만 배웁니다. 제품이 틀의 80%쯤을 채워야 잘 찾습니다.", goodPick: "사진 고르기", drop: "빼기", left: "약 {0}초 남음",
+    learnt: "정상 사진 {0}장을 배웠습니다.", slow: "이 브라우저는 GPU를 쓰지 못해 280px로 봅니다. 작은 흠집은 놓칠 수 있으며, 파이썬과 lab은 448px로 봅니다.",
+    s3: "검사한 사진", testPick: "사진으로 검사", strict: "엄격함", strictHint: "오른쪽은 더 엄격하게, 왼쪽은 더 너그럽게 판정합니다.",
     privacy: "사진은 이 브라우저 안에서만 처리되며, 어디에도 업로드되지 않습니다. 모델(50 MB)은 최초 1회 내려받아 브라우저에 저장됩니다.",
     ok: "정상", ng: "불량", score: "점수 {0}, 1을 넘으면 불량", loading: "모델을 받는 중", starting: "준비 중", looking: "정상 제품을 보는 중", limit: "기준을 정하는 중",
     codeHead: "파이썬에서도 똑같이", c1: "# 정상 사진 폴더", c2: "# 웹캠",
@@ -34,7 +44,7 @@ let lang = (() => { try { return localStorage.getItem("hub.lang"); } catch { ret
   || (location.hostname.endsWith(".hf.space") ? "en" : (navigator.language || "").toLowerCase().startsWith("ko") ? "ko" : "en");
 const t = (k, v) => (T[lang][k] ?? k).replace("{0}", v ?? "");
 const S = { area: null, drag: null, good: [], tests: [], at: -1, tool: null, learnt: 0, cam: null, busy: false, last: null };
-const LEAST = 5;
+const LEAST = 5, ENOUGH = 10;
 
 let toastTimer;
 function toast(s) { const e = $("toast"); e.textContent = s; e.classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(() => e.classList.remove("on"), 3500); }
@@ -66,19 +76,30 @@ function setArea(a) {
   for (const g of S.good) { g.p = null; g.more = null; g.thumb = small(view(g.c)); }
   for (const x of S.tests) { x.r = null; x.thumb = small(view(x.c)); }
 }
-/* the frame a camera starts with: a square in the middle */
-const FRAME = (v) => { const s = Math.min(1, .86 * v.videoHeight / v.videoWidth) / 2; return [.5 - s, .07, .5 + s, .93]; };
+/* a frame in the middle of a w x h picture: square, wide (3:2), tall (2:3), or all of it */
+const SHAPES = [1, 1.6, .625, 0];
+function frameOf(ratio, w, h) {
+  if (!ratio) return [0, 0, 1, 1];
+  let fh = .86, fw = fh * h / w * ratio; if (fw > .92) { fh *= .92 / fw; fw = .92; }
+  return [.5 - fw / 2, .5 - fh / 2, .5 + fw / 2, .5 + fh / 2];
+}
 function drawArea(a, guide = false) {
   const o = $("out"), g = o.getContext("2d"), [x1, y1, x2, y2] = a, w = o.width, h = o.height;
   g.fillStyle = "rgba(5,17,24,.62)"; g.beginPath(); g.rect(0, 0, w, h); g.rect(x1 * w, y1 * h, (x2 - x1) * w, (y2 - y1) * h); g.fill("evenodd");
   g.strokeStyle = "#7FE3FF"; g.lineWidth = Math.max(3, w / 220); g.strokeRect(x1 * w, y1 * h, (x2 - x1) * w, (y2 - y1) * h);
+  g.fillStyle = "#7FE3FF"; for (const x of [x1, x2]) for (const y of [y1, y2]) { g.beginPath(); g.arc(x * w, y * h, w / 90, 0, 7); g.fill(); }
   if (!guide) return;                                  // the product should reach about this far
   const px = (x2 - x1) * w * .1, py = (y2 - y1) * h * .1; g.setLineDash([w / 60, w / 90]); g.lineWidth = Math.max(2, w / 400); g.strokeStyle = "rgba(255,255,255,.85)";
   g.strokeRect(x1 * w + px, y1 * h + py, (x2 - x1) * w - 2 * px, (y2 - y1) * h - 2 * py); g.setLineDash([]);
-  g.font = `700 ${Math.round(w / 42)}px Pretendard Variable, Pretendard, sans-serif`; g.textAlign = "center"; g.textBaseline = "top"; g.fillStyle = "#fff"; g.shadowColor = "#000"; g.shadowBlur = 8;
+  g.font = `700 ${Math.round(Math.max(w / 42, 12.5 * w / (o.clientWidth || w)))}px Pretendard Variable, Pretendard, sans-serif`; g.textAlign = "center"; g.textBaseline = "top"; g.fillStyle = "#fff"; g.shadowColor = "#000"; g.shadowBlur = 8;
   g.fillText(t("here"), (x1 + x2) / 2 * w, y1 * h + py + w / 80); g.shadowBlur = 0; g.textAlign = "start"; g.textBaseline = "alphabetic";
 }
 const addGood = (c) => S.good.push({ c, thumb: small(view(c)) });
+/* is this almost the picture before it? 24 x 24 greys of the frame, light evened out */
+function alike(a, b) {
+  const grey = (c) => { const s = document.createElement("canvas"); s.width = s.height = 24; const g = s.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(view(c), 0, 0, 24, 24); const p = g.getImageData(0, 0, 24, 24).data, v = []; for (let i = 0; i < p.length; i += 4) v.push(p[i] + p[i + 1] + p[i + 2]); const m = v.reduce((x, y) => x + y, 0) / v.length || 1; return v.map((x) => x / m); };
+  const x = grey(a), y = grey(b); return x.reduce((s, v, i) => s + Math.abs(v - y[i]), 0) / x.length < .035;
+}
 
 async function tool() {
   if (S.tool) return S.tool;
@@ -87,12 +108,13 @@ async function tool() {
 }
 async function learn() {
   if (S.busy || S.good.length < LEAST) return;
-  S.busy = true; draw();
+  S.busy = S.learning = true; draw();
   try {
     const it = await tool(), n = S.good.length;
     if (!S.good.some((g) => g.p)) it.shapeFor(view(S.good[0].c));
     const more = it.copiesFor(n), all = n * (1 + more); let k = 0;
-    const see = async (c) => { progress(t("looking"), k++ / all); const p = await it.patches(c); await new Promise((r) => setTimeout(r)); return p; };
+    const began = performance.now();
+    const see = async (c) => { const left = k > 2 ? " · " + t("left", Math.ceil((performance.now() - began) / k * (all - k) / 1000)) : ""; progress(t("looking") + left, k++ / all); const p = await it.patches(c); await new Promise((r) => setTimeout(r)); return p; };
     for (const g of S.good) {
       g.p ??= await see(view(g.c)); g.more = (g.more || []).slice(0, more);
       while (g.more.length < more) g.more.push(await see(view(moved(g.c, S.area || undefined))));
@@ -101,7 +123,7 @@ async function learn() {
     S.learnt = n;
     for (const x of S.tests) x.r = null;
   } catch (e) { console.error(e); toast(t("err") + (e.message || e)); }
-  progress(null); S.busy = false; draw();
+  progress(null); S.busy = S.learning = false; draw();
   await lookAll();
 }
 async function lookAll() {
@@ -118,32 +140,51 @@ function verdict(r) {
   const v = $("verdict"); v.hidden = !r; if (!r) return;
   v.className = `verdict ${r.ok ? "ok" : "ng"}`; v.children[0].textContent = t(r.ok ? "ok" : "ng"); v.children[1].textContent = t("score", r.score.toFixed(2));
 }
-function show(src, r) { $("hello").hidden = true; $("out").hidden = false; if (r) drawInspection($("out"), src, r); else { const o = $("out"); o.width = src.width || src.videoWidth; o.height = src.height || src.videoHeight; o.getContext("2d").drawImage(src, 0, 0, o.width, o.height); } verdict(r); }
+function show(src, r, area) { $("hello").hidden = true; $("out").hidden = false; if (r) drawInspection($("out"), src, r, area); else { const o = $("out"); o.width = src.width || src.videoWidth; o.height = src.height || src.videoHeight; o.getContext("2d").drawImage(src, 0, 0, o.width, o.height); } verdict(r); }
 
+/* which of the three steps this is, and the one thing to do now */
+function words1() {
+  const n = S.good.length, started = S.cam || n || S.busy;
+  const step = S.learning ? 2 : S.learnt ? 3 : 1;
+  $("flow").hidden = $("now").hidden = !started; $("flow").dataset.at = step;
+  $("flow").querySelectorAll("li").forEach((li) => { const k = Number(li.dataset.step); li.className = k === step ? "on" : k < step ? "done" : ""; li.setAttribute("aria-current", k === step ? "step" : "false"); });
+  $("redo").disabled = step !== 3;
+  $("say").textContent = step === 2 ? t("sayLearn") : step === 3 ? t(S.cam ? "sayCam" : S.tests.length ? "sayTest" : "sayTest")
+    : S.alike ? t("sayAlike") : !S.cam ? (n < LEAST ? t("sayFew", LEAST - n) + " " : "") + t("sayPics") : t(!n ? "say0" : n < LEAST ? "say1" : n < ENOUGH ? "say5" : "say10");
+  $("now").classList.toggle("warn", !!S.alike && step === 1);
+  $("shapes").hidden = step !== 1;
+  const src = S.cam ? $("vid") : S.good.at(-1)?.c, w = src?.videoWidth || src?.width || 16, h = src?.videoHeight || src?.height || 9;
+  $("shapes").innerHTML = SHAPES.map((r, i) => { const f = frameOf(r, w, h), on = (S.area || [0, 0, 1, 1]).every((v, j) => Math.abs(v - f[j]) < .004); return `<button type="button" data-shape="${i}" aria-pressed="${on}"><i class="sh${i}"></i>${T[lang].shapes[i]}</button>`; }).join("");
+  $("deck").hidden = step !== 1 || !started; $("looks").hidden = step !== 3;
+  $("shoot").hidden = $("auto").hidden = !S.cam; $("shoot").title = t("shoot"); $("shoot").setAttribute("aria-label", t("shoot"));
+  $("shotN").innerHTML = `${n}<small>/${ENOUGH}</small>`; $("ring").style.strokeDasharray = `${Math.min(n / ENOUGH, 1) * 100} 100`;
+  $("learn").disabled = S.busy || n < LEAST; $("learn").classList.toggle("ready", n >= ENOUGH);
+}
 function draw() {
+  words1();
   $("goodN").textContent = S.good.length || "";
   $("goods").innerHTML = S.good.map((g, i) => `<button type="button" data-g="${i}" title="${t("drop")}" aria-label="${t("drop")}"><img alt="" src="${g.thumb}"></button>`).reverse().join("");
-  $("learn").disabled = S.busy || S.good.length < LEAST;
-  $("learnt").textContent = S.learnt ? t("learnt", S.learnt) + (S.tool.gpu ? "" : " " + t("slow")) : S.good.length && S.good.length < LEAST ? t("few", LEAST - S.good.length) : "";
-  $("test").disabled = !S.learnt; $("testL").classList.toggle("off", !S.learnt);
+  $("goodHint").hidden = !!S.learnt;
+  $("learnt").textContent = S.learnt ? t("learnt", S.learnt) + (S.tool.gpu ? "" : " " + t("slow")) : "";
+  $("testBox").hidden = !S.tests.length;
   $("tests").innerHTML = S.tests.map((x, i) => { const r = x.r && judge(x.r); return `<button type="button" data-i="${i}" class="${r ? (r.ok ? "ok" : "ng") : ""}" aria-pressed="${i === S.at}"><img alt="" src="${x.thumb}">${r ? `<span>${t(r.ok ? "ok" : "ng")}</span>` : ""}</button>`; }).join("");
-  if (!S.cam && S.tests[S.at]) { const x = S.tests[S.at]; if (x.r) show(view(x.c), judge(x.r)); else { show(x.c, null); if (S.area) drawArea(S.area); } }
-  else if (!S.cam && S.good.length) { show(S.good.at(-1).c, null); const a = S.drag || S.area; if (a) drawArea(a); }
-  const tip = S.good.length || S.cam ? (S.learnt ? "" : "tip") : ""; $("tip").hidden = !tip && !S.learnt; $("tipSaid").textContent = tip ? t(S.area ? "tipSet" : "tip") : ""; $("redo").textContent = t(S.learnt ? "redo" : "whole"); $("redo").hidden = !S.learnt && !S.area;
-  $("cam").textContent = t(S.cam ? "camOff" : "camOn"); $("shots").hidden = !S.cam;
+  if (!S.cam && S.learnt && S.tests[S.at]) { const x = S.tests[S.at]; if (x.r) show(view(x.c), judge(x.r)); else show(view(x.c), null); }
+  else if (!S.cam && S.good.length) { show(S.good.at(-1).c, null); if (!S.learnt) drawArea(S.drag || S.area || [0, 0, 1, 1]); }
+  else if (!S.cam) { $("out").hidden = true; $("hello").hidden = false; verdict(null); }
+  $("cam").textContent = t(S.cam ? "camOff" : "camOn");
 }
 
 async function camera() {
-  if (S.cam) { auto(false); S.cam.getTracks().forEach((k) => k.stop()); S.cam = null; verdict(null); if (!S.tests.length) { $("out").hidden = true; $("hello").hidden = false; } draw(); return; }
+  if (S.cam) { auto(false); S.cam.getTracks().forEach((k) => k.stop()); S.cam = null; verdict(null); draw(); return; }
   try {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error("https");
     S.cam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
   } catch (e) { toast(t("camErr") + (e.message || e.name)); return; }
-  const v = $("vid"); v.srcObject = S.cam; await v.play(); if (!S.area && !S.learnt) setArea(FRAME(v)); draw();
+  const v = $("vid"); v.srcObject = S.cam; await v.play(); if (!S.area && !S.learnt) setArea(frameOf(1, v.videoWidth, v.videoHeight)); draw();
   const mine = S.cam;
   while (S.cam === mine) {                             // what the camera sees, inspected once it has learnt
-    if (S.learnt && !S.busy) { const c = view(grab(v, 1280)); const r = judge(await S.tool.check(c)); if (S.cam !== mine) break; show(c, r); }
-    else if (v.videoWidth) { show(v, null); const a = S.drag || S.area; if (a) drawArea(a, !S.drag); }
+    if (S.learnt && !S.busy) { const c = grab(v, 1280), r = judge(await S.tool.check(view(c))); if (S.cam !== mine) break; if (S.learnt) show(c, r, S.area || undefined); }
+    else if (v.videoWidth) { show(v, null); const a = S.drag || S.area; if (a) drawArea(a, !S.drag && !S.learning); }
     await new Promise(requestAnimationFrame);
   }
 }
@@ -152,8 +193,8 @@ async function camera() {
 let timer = null;
 function shoot() {
   if (!S.cam || S.busy || !$("vid").videoWidth) return;
-  if (S.learnt) { S.learnt = 0; verdict(null); }
-  addGood(grab($("vid"), 1280)); $("stage").classList.remove("snap"); void $("stage").offsetWidth; $("stage").classList.add("snap"); draw();
+  if (S.learnt) return;
+  const c = grab($("vid"), 1280); S.alike = !!S.good.length && alike(c, S.good.at(-1).c); addGood(c); $("stage").classList.remove("snap"); void $("stage").offsetWidth; $("stage").classList.add("snap"); draw();
 }
 function auto(on = !timer) {
   clearInterval(timer); timer = null; let left = 3;
@@ -164,7 +205,7 @@ async function demo() {
   $("demo").disabled = true;
   try {
     const { good, test } = await (await fetch("samples/inspect/list.json")).json();
-    S.good = []; S.tests = []; S.learnt = 0; S.area = null;
+    S.good = []; S.tests = []; S.learnt = 0; S.area = null; S.alike = false; if (S.cam) await camera();
     for (const n of good) addGood(await open(`samples/inspect/${n}`));
     for (const n of test) { const c = await open(`samples/inspect/${n}`); S.tests.push({ c, thumb: small(c), r: null }); }
     S.at = 0; $("credit").textContent = t("credit"); draw(); await learn();
@@ -174,21 +215,34 @@ async function demo() {
 
 $("demo").onclick = demo; $("demoCam").onclick = $("cam").onclick = camera; $("shoot").onclick = shoot; $("auto").onclick = () => auto(); $("learn").onclick = () => { auto(false); learn(); };
 addEventListener("keydown", (e) => { if (e.code === "Space" && S.cam && !e.target.closest("input, button, a, select")) { e.preventDefault(); shoot(); } });
-$("good").onchange = async (e) => { const files = [...e.target.files]; e.target.value = ""; if (S.learnt) { S.learnt = 0; } for (const f of files) try { addGood(await open(f)); } catch { toast(t("err") + f.name); } draw(); };
+$("good").onchange = async (e) => { const files = [...e.target.files]; e.target.value = ""; S.learnt = 0; S.alike = false; verdict(null); for (const f of files) try { addGood(await open(f)); } catch { toast(t("err") + f.name); } draw(); };
 async function test(files) { if (S.cam) camera(); for (const f of files) try { const c = await open(f); S.tests.push({ c, thumb: small(view(c)), r: null }); } catch { toast(t("err") + f.name); } S.at = S.tests.length - 1; draw(); lookAll(); }
 $("test").onchange = (e) => { const files = [...e.target.files]; e.target.value = ""; test(files); };
 $("tests").onclick = (e) => { const b = e.target.closest("[data-i]"); if (b) { S.at = Number(b.dataset.i); draw(); } };
-$("goods").onclick = (e) => { const b = e.target.closest("[data-g]"); if (b && !S.busy) { S.good.splice(Number(b.dataset.g), 1); S.learnt = 0; draw(); } };
-/* drag over the picture to say which part to look at */
+$("goods").onclick = (e) => { const b = e.target.closest("[data-g]"); if (b && !S.busy) { S.good.splice(Number(b.dataset.g), 1); S.learnt = 0; S.alike = false; verdict(null); draw(); } };
+/* the frame: its corners resize it, its inside moves it, and outside it a new one is drawn */
 const spot = (e) => { const r = $("out").getBoundingClientRect(); return [Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1), Math.min(Math.max((e.clientY - r.top) / r.height, 0), 1)]; };
+function grip([x, y]) {
+  const r = $("out").getBoundingClientRect(), a = S.area; if (!a || (a[2] - a[0] > .99 && a[3] - a[1] > .99)) return { new: true };
+  for (const [i, j] of [[0, 1], [2, 1], [0, 3], [2, 3]]) if (Math.hypot((x - a[i]) * r.width, (y - a[j]) * r.height) < 26) return { corner: [a[2 - i], a[4 - j]] };
+  return x > a[0] && x < a[2] && y > a[1] && y < a[3] ? { move: a } : { new: true };
+}
 let from = null;
-$("out").addEventListener("pointerdown", (e) => { if (S.learnt || S.busy) return; from = spot(e); $("out").setPointerCapture(e.pointerId); });
-$("out").addEventListener("pointermove", (e) => { if (!from) return; const to = spot(e); S.drag = [Math.min(from[0], to[0]), Math.min(from[1], to[1]), Math.max(from[0], to[0]), Math.max(from[1], to[1])]; if (!S.cam) draw(); });
+const box = ([a, b], [c, d]) => [Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d)];
+$("out").addEventListener("pointerdown", (e) => { if (S.learnt || S.busy) return; const p = spot(e); from = { at: p, ...grip(p) }; $("out").setPointerCapture(e.pointerId); });
+$("out").addEventListener("pointermove", (e) => {
+  const p = spot(e);
+  if (!from) { const g = S.learnt || S.busy ? null : grip(p); $("out").style.cursor = !g ? "default" : g.move ? "move" : g.corner ? "nwse-resize" : "crosshair"; return; }
+  if (from.move) { const [a, b, c, d] = from.move, dx = Math.min(Math.max(p[0] - from.at[0], -a), 1 - c), dy = Math.min(Math.max(p[1] - from.at[1], -b), 1 - d); S.drag = [a + dx, b + dy, c + dx, d + dy]; }
+  else S.drag = box(from.corner || from.at, p);
+  if (!S.cam) draw();
+});
 for (const n of ["pointerup", "pointercancel"]) $("out").addEventListener(n, () => {
   if (!from) return; from = null; const a = S.drag; S.drag = null;
   if (a && a[2] - a[0] > .05 && a[3] - a[1] > .05) setArea(a); draw();
 });
-$("redo").onclick = () => { if (S.busy) return; if (S.learnt) { S.learnt = 0; for (const x of S.tests) x.r = null; verdict(null); if (S.good.length) S.at = -1; } else setArea(null); draw(); };
+$("shapes").onclick = (e) => { const b = e.target.closest("[data-shape]"); if (!b || S.busy) return; const src = S.cam ? $("vid") : S.good.at(-1).c, r = SHAPES[b.dataset.shape]; setArea(frameOf(r, src.videoWidth || src.width, src.videoHeight || src.height)); draw(); };
+$("again").onclick = $("redo").onclick = () => { if (S.busy || !S.learnt) return; S.learnt = 0; S.alike = false; for (const x of S.tests) x.r = null; verdict(null); draw(); };
 $("strict").oninput = () => { $("strictV").textContent = strict().toFixed(2); draw(); };
 $("stage").addEventListener("dragover", (e) => { e.preventDefault(); $("stage").classList.add("over"); });
 $("stage").addEventListener("dragleave", () => $("stage").classList.remove("over"));

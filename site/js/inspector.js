@@ -113,18 +113,21 @@ function remember(rows) {                              // k vectors -> 384 x k, 
   return { turned, square };
 }
 
-/** The picture with its odd parts tinted and boxed, onto ``c``. */
-export function drawInspection(c, src, { heat, cols, rows, ok }) {
+/** The picture with its odd parts tinted and boxed, onto ``c``; ``area`` is the part
+    of it that was looked at (shares), the rest is dimmed. */
+export function drawInspection(c, src, { heat, cols, rows, ok }, [ax, ay, bx, by] = [0, 0, 1, 1]) {
   const w = src.videoWidth || src.naturalWidth || src.width, h = src.videoHeight || src.naturalHeight || src.height;
   if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
   const g = c.getContext("2d"); g.drawImage(src, 0, 0, w, h);
   const small = document.createElement("canvas"); small.width = cols; small.height = rows;
   const sg = small.getContext("2d"), px = sg.createImageData(cols, rows);
   heat.forEach((v, i) => px.data.set([235, 40, 40, Math.round(Math.min(Math.max((v - .7) / .6, 0), 1) * 150)], i * 4));
-  sg.putImageData(px, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(small, 0, 0, w, h);
+  sg.putImageData(px, 0, 0); const X = ax * w, Y = ay * h, W = (bx - ax) * w, H = (by - ay) * h;
+  g.imageSmoothingEnabled = true; g.drawImage(small, X, Y, W, H);
+  if (W < w || H < h) { g.fillStyle = "rgba(5,17,24,.62)"; g.beginPath(); g.rect(0, 0, w, h); g.rect(X, Y, W, H); g.fill("evenodd"); g.strokeStyle = ok ? "#3DDB86" : "rgb(235,40,40)"; g.lineWidth = Math.max(3, w / 220); g.strokeRect(X, Y, W, H); }
   if (ok) return;
   g.strokeStyle = "rgb(235,40,40)"; g.lineWidth = Math.max(2, w / 260);
-  for (const [x1, y1, x2, y2] of spots(heat, cols, rows)) g.strokeRect(x1 / cols * w, y1 / rows * h, (x2 - x1) / cols * w, (y2 - y1) / rows * h);
+  for (const [x1, y1, x2, y2] of spots(heat, cols, rows)) g.strokeRect(X + x1 / cols * W, Y + y1 / rows * H, (x2 - x1) / cols * W, (y2 - y1) / rows * H);
 }
 
 /** Boxes, in patches, around the touching patches over the limit. */

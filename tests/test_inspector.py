@@ -232,3 +232,40 @@ def test_a_lone_patch_just_over_the_limit_is_not_boxed_beside_a_defect():
     heat[:] = 0.5
     heat[8, 8] = 1.1                        # the only one: it is what the score says
     assert len(InspectResult(heat, (0, 0, 100, 100), None).regions) == 1
+
+
+def test_a_broken_picture_in_the_folder_is_left_out(folder, tmp_path, capsys):
+    (folder / "양품" / "broken.jpg").write_bytes(b"not a picture")
+    check = Inspector(verbose=False)
+    check.train(folder, imgsz=SIZE, project=tmp_path / "runs")
+    assert check.info["pictures"] == 12
+    assert "broken.jpg: could not be read" in capsys.readouterr().err
+    assert len(check(folder / "양품")) == len(check(str(folder / "양품" / "*"))) == 12
+    assert len(check(folder / "양품", save=True, project=str(tmp_path / "out"))) == 12
+    with pytest.raises(FileNotFoundError, match="not a picture"):
+        check(folder / "양품" / "broken.jpg")
+
+
+def test_a_pil_picture_is_looked_at(trained):
+    from PIL import Image
+
+    img = product(99, (200, 100))
+    assert trained(Image.fromarray(img[:, :, ::-1]))[0].score == trained(img)[0].score
+
+
+def test_the_command_line_saves_where_it_is_told_and_explains_mistakes(trained, tmp_path, capsys,
+                                                                       monkeypatch):
+    from easydetect.cli import main
+
+    monkeypatch.chdir(tmp_path)
+    imwrite(tmp_path / "a.png", product(1))
+    model = f"model={trained.model_path}"
+    assert main(["predict", model, "source=a.png", "save=true", "project=out", "name=x"]) == 0
+    assert list((tmp_path / "out" / "inspect").rglob("a.*"))
+    capsys.readouterr()
+    for args in (["predict", model, "source=no.jpg"], ["predict", "model=no.npz", "source=a.png"],
+                 ["train", "task=inspect", "data=nowhere"], ["val", model, "data=양품"],
+                 ["train", "task=inspect", "data=.", "imgsz=300"]):
+        assert main(args) == 1
+        assert capsys.readouterr().err.startswith("error: ")
+    assert main(["export", model]) == 2

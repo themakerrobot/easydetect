@@ -102,7 +102,11 @@ class Follower:
         ids = boxes.id
         if self._box is not None:               # already following one
             if ids is not None and self._id is not None:
-                same = [i for i in rows if int(ids[i]) == self._id]
+                # its id, or a newer one in the same place: a tracker may number it anew
+                same = [i for i in rows if int(ids[i]) == self._id] or sorted(
+                    (i for i in rows if int(ids[i]) > self._id
+                     and _overlap(boxes.xyxy[i], self._box) > 0.5),
+                    key=lambda i: -_overlap(boxes.xyxy[i], self._box))
             else:
                 same = sorted((i for i in rows if _overlap(boxes.xyxy[i], self._box) > 0.2),
                               key=lambda i: -_overlap(boxes.xyxy[i], self._box))

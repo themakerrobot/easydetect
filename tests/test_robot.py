@@ -69,6 +69,16 @@ def test_stays_with_the_one_it_began_with():
     assert [follow(alone).found for _ in range(3)] == [False, False, True]
 
 
+def test_the_same_one_under_a_new_id_is_followed_on():
+    follow = Follower("person")
+    follow(seen((200, 240, 80, 160, 0), (500, 240, 40, 80, 0), ids=[4, 7]))
+    assert follow(seen((205, 240, 80, 160, 0), ids=[9])).id == 9
+    # one that was there before is another, even in its place
+    follow = Follower("person")
+    follow(seen((200, 240, 80, 160, 0), ids=[4]))
+    assert not follow(seen((205, 240, 80, 160, 0), ids=[2])).found
+
+
 def test_stays_by_overlap_without_ids():
     follow = Follower("person")
     follow(seen((200, 240, 80, 160, 0)))

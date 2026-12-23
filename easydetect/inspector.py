@@ -326,7 +326,7 @@ class Inspector(PictureModel):
         still good: by default as many as bring the pictures to about 48
         (``0`` for none). Writes ``<project>/<name>/best.npz`` and returns its path."""
         if isinstance(data, (str, Path)) and Path(data).expanduser().is_dir():
-            pictures = split_folder(data)[0]
+            pictures = _readable(split_folder(data)[0])
         else:
             pictures = [img for img, _ in _read_sources(data)]
         if len(pictures) < FOLDS:
@@ -432,7 +432,7 @@ class Inspector(PictureModel):
         not learnt): ``auroc`` (how well the scores part the two, 0-1),
         ``caught`` (the share of defects called NG) and ``false_alarms`` (the
         share of good ones called NG)."""
-        good, bad = split_folder(data)
+        good, bad = (_readable(part) for part in split_folder(data))
         if not good or not bad:
             raise EasyDetectError(f"{data}: needs a good/ and a bad/ folder to score on")
         scores = [np.array([self._answers([(self._read(p), str(p))])[0].score for p in part])
@@ -447,6 +447,21 @@ class Inspector(PictureModel):
     def __repr__(self) -> str:
         what = self.model_path or "nothing learnt yet"
         return f"Inspector({what}, {self.imgsz} px)"
+
+
+def _readable(files: list[Path]) -> list[Path]:
+    """``files`` without those that cannot be read: said now, not half-way."""
+    import sys
+
+    from .utils.imageio import imread
+
+    out = []
+    for path in files:
+        if imread(path) is None:
+            print(f"{path}: could not be read, left out", file=sys.stderr)
+        else:
+            out.append(path)
+    return out
 
 
 def _moved(img: np.ndarray, area: tuple[int, int, int, int],

@@ -59,8 +59,11 @@ class PictureResult:
 
 def _read_sources(source) -> list[tuple[np.ndarray, str | None]]:
     """Pictures from a path, a folder, a glob, a picture's web address, an array
-    (BGR) or a list of these."""
-    from .sources import _read_url_image, is_url
+    (BGR), a PIL image or a list of these. A file in a folder or a glob that cannot
+    be read is left out, with a line about it."""
+    import sys
+
+    from .sources import _pil_to_bgr, _read_url_image, is_url
     from .utils.imageio import imread
 
     items = source if isinstance(source, (list, tuple)) else [source]
@@ -68,6 +71,9 @@ def _read_sources(source) -> list[tuple[np.ndarray, str | None]]:
     for item in items:
         if isinstance(item, np.ndarray):
             out.append((item, None))
+            continue
+        if hasattr(item, "convert") and hasattr(item, "size"):          # PIL.Image
+            out.append((_pil_to_bgr(item), None))
             continue
         text = str(item)
         if is_url(text):
@@ -83,8 +89,13 @@ def _read_sources(source) -> list[tuple[np.ndarray, str | None]]:
                            if Path(p).suffix.lower() in IMG_EXT)
         else:
             paths = [path]
+            if not path.is_file():
+                raise FileNotFoundError(f"{path}: no such file or folder")
         for p in paths:
             img = imread(p)
+            if img is None and p is not path:
+                print(f"{p}: could not be read, left out", file=sys.stderr)
+                continue
             if img is None:
                 raise FileNotFoundError(f"{p}: not a picture that can be read")
             out.append((img, str(p)))

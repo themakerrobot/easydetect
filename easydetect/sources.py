@@ -26,6 +26,7 @@ from __future__ import annotations
 import glob as _glob
 import queue
 import re
+import sys
 import threading
 from collections.abc import Iterator
 from pathlib import Path
@@ -87,6 +88,12 @@ def _read_url_image(url: str) -> np.ndarray:
     return img
 
 
+def _found(file: Any) -> list[tuple[str, Any]]:
+    """A folder's or a glob's file: a picture there that cannot be read is left out
+    (one asked for by name is an error)."""
+    return [("found" if kind == "image" else kind, path) for kind, path in _expand(file)]
+
+
 def _expand(source: Any) -> list[tuple[str, Any]]:
     """Flatten one user-supplied source into ``(kind, payload)`` entries."""
     if isinstance(source, (list, tuple)):
@@ -107,14 +114,14 @@ def _expand(source: Any) -> list[tuple[str, Any]]:
         files = sorted(_glob.glob(str(source), recursive=True))
         if not files:
             raise FileNotFoundError(f"no files match {source!r}")
-        return [e for f in files for e in _expand(f)]
+        return [e for f in files for e in _found(f)]
     if p.is_dir():
         files = sorted(
             f for f in p.rglob("*") if f.suffix.lower() in IMG_FORMATS | VID_FORMATS
         )
         if not files:
             raise FileNotFoundError(f"no images or videos under {p}")
-        return [e for f in files for e in _expand(f)]
+        return [e for f in files for e in _found(f)]
     if not p.exists():
         raise FileNotFoundError(f"source not found: {p}")
     suffix = p.suffix.lower()
@@ -253,8 +260,11 @@ class SourceLoader:
                 yield Frame(payload, "image.jpg", i, self.total, "image")
             elif kind == "url-image":
                 yield Frame(_read_url_image(payload), payload, i, self.total, "image")
-            elif kind == "image":
+            elif kind in ("image", "found"):
                 img = imread(str(payload))
+                if img is None and kind == "found":
+                    print(f"{payload}: could not be read, left out", file=sys.stderr)
+                    continue
                 if img is None:
                     raise ValueError(f"could not read image: {payload}")
                 yield Frame(img, payload, i, self.total, "image")

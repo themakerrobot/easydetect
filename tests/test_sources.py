@@ -28,7 +28,7 @@ def test_a_single_image_is_one_entry(folder):
 
 def test_a_folder_collects_images_and_skips_everything_else(folder):
     kinds = _expand(folder)
-    assert [k for k, _ in kinds] == ["image", "image"]
+    assert [k for k, _ in kinds] == ["found", "found"]
     assert [p.name for _, p in kinds] == ["a.jpg", "b.png"]
 
 

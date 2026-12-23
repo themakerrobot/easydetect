@@ -132,10 +132,16 @@ def test_pictures_are_read_ahead_of_the_model(pictures, monkeypatch):
 
 def test_a_bad_picture_fails_where_it_comes_in_the_order(pictures):
     (pictures / "2.png").write_bytes(b"not a picture")
-    frames = iter(SourceLoader(pictures))
+    frames = iter(SourceLoader(sorted(pictures.iterdir())))         # each asked for by name
     assert [int(next(frames).img[0, 0, 0]) for _ in range(2)] == [0, 10]
     with pytest.raises(ValueError, match="could not read image"):
         next(frames)
+
+
+def test_a_bad_picture_in_a_folder_is_left_out(pictures, capsys):
+    (pictures / "2.png").write_bytes(b"not a picture")
+    assert [int(f.img[0, 0, 0]) for f in SourceLoader(pictures)] == [0, 10, 30, 40]
+    assert "2.png: could not be read" in capsys.readouterr().err
 
 
 def test_stopping_early_stops_the_reader(pictures):

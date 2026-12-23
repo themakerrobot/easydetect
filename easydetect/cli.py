@@ -143,7 +143,28 @@ def list_hub(search: Any = None) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """A mistake in what was asked for (no such file, a wrong value) is one line;
+    ``EASYDETECT_DEBUG=1`` shows where it came from."""
+    import os
+
+    from .errors import EasyDetectError
+
     argv = list(sys.argv[1:] if argv is None else argv)
+    # while training a ValueError can be a bug, whose place has to be seen
+    trains = "train" in argv or "mode=train" in argv
+    asked = (EasyDetectError, FileNotFoundError) + (() if trains else (ValueError,))
+    try:
+        return _main(argv)
+    except asked as exc:
+        if os.environ.get("EASYDETECT_DEBUG"):
+            raise
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        return 130
+
+
+def _main(argv: list[str]) -> int:
     if not argv or argv[0] in ("-h", "--help", "help"):
         print(HELP)
         return 0
@@ -201,7 +222,8 @@ def main(argv: list[str] | None = None) -> int:
         return _follow(overrides)
 
     if overrides.get("task") == "inspect" or (
-            mode in ("predict", "val") and str(overrides.get("model", "")).endswith(".npz")):
+            mode in ("predict", "track", "val", "export")
+            and str(overrides.get("model", "")).endswith(".npz")):
         return _inspect(mode, overrides)
     if overrides.get("task") == "classify" or str(overrides.get("model", "")).endswith("-cls"):
         return _classify(mode, overrides)
@@ -313,6 +335,17 @@ def _follow(overrides: dict[str, Any]) -> int:
     return 0
 
 
+def _pictures(model, source, overrides: dict[str, Any]):
+    """``predict`` of a model for whole pictures, with the command line's settings."""
+    name = _take(overrides, "name")
+    return model.predict(source, stream=True, verbose=False,
+                         show=bool(_take(overrides, "show", False)),
+                         save=bool(_take(overrides, "save", False)),
+                         project=str(_take(overrides, "project", "runs")),
+                         name=None if name is None else str(name),
+                         vid_stride=int(_take(overrides, "vid_stride", 1)))
+
+
 def _inspect(mode: str, overrides: dict[str, Any]) -> int:
     """The modes for an inspector (``task=inspect``)."""
     from .inspector import Inspector
@@ -321,7 +354,9 @@ def _inspect(mode: str, overrides: dict[str, Any]) -> int:
     model = Inspector(_take(overrides, "model"), device=str(_take(overrides, "device") or "AUTO"),
                       verbose=bool(_take(overrides, "verbose", True)))
     if mode not in ("train", "predict", "val"):
-        print(f"task=inspect has train, predict and val, not {mode}", file=sys.stderr)
+        print("an inspector's .npz is used as it is: copy it where it is needed"
+              if mode == "export" else
+              f"task=inspect has train, predict and val, not {mode}", file=sys.stderr)
         return 2
     given = _take(overrides, "source" if mode == "predict" else "data")
     if given is None:
@@ -331,10 +366,7 @@ def _inspect(mode: str, overrides: dict[str, Any]) -> int:
                           "webcam)"}[mode], file=sys.stderr)
         return 2
     if mode == "predict":
-        for r in model.predict(given, stream=True, verbose=False,
-                               show=bool(_take(overrides, "show", False)),
-                               save=bool(_take(overrides, "save", False)),
-                               vid_stride=int(_take(overrides, "vid_stride", 1))):
+        for r in _pictures(model, given, overrides):
             print(f"{r.path or '-'}  {r.verbose()}")
     elif mode == "train":
         model.train(given, **overrides)
@@ -357,9 +389,7 @@ def _classify(mode: str, overrides: dict[str, Any]) -> int:
             print("predict needs source=… (a picture, folder, glob, video, or 0 for the "
                   "webcam)", file=sys.stderr)
             return 2
-        show, save = bool(_take(overrides, "show", False)), bool(_take(overrides, "save", False))
-        for r in model.predict(source, stream=True, show=show, save=save, verbose=False,
-                               vid_stride=int(_take(overrides, "vid_stride", 1))):
+        for r in _pictures(model, source, overrides):
             print(f"{r.path or '-'}  " + "  ".join(f"{s['name']} {s['confidence']:.3f}"
                                                    for s in r.summary(3)))
         return 0

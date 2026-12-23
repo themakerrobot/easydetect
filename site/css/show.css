@@ -73,6 +73,32 @@
 }
 @media (prefers-reduced-motion:reduce){.wall{overflow-x:auto}}
 
+/* ── at work: inspection, a robot ── */
+.field{background:var(--room);color:var(--on);padding:52px 0 72px}
+.field .in{max-width:1360px;margin:0 auto;padding:0 40px;display:grid;gap:84px}
+.job{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);gap:clamp(28px,5vw,72px);align-items:center}
+.bot-job{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
+.job .big{color:#fff;font-size:clamp(28px,3.4vw,48px)}
+.job .say > p{margin-top:16px;font-size:17px;line-height:1.7;color:var(--on2)}
+.job .say > .db{margin-top:24px;padding:14px 24px;font-size:16px;border-radius:12px;background:var(--light);border-color:var(--light);color:#06222E;font-weight:800}
+.job .say > .db:hover{background:#fff;border-color:#fff}
+.job figure{margin:0;min-width:0}
+.job figcaption{margin-top:12px;font-size:13.5px;color:var(--on2)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.pair > div{border-radius:18px;overflow:hidden;background:#000}
+.pair img{display:block;width:100%;height:auto}
+.pair b{display:block;padding:10px 16px;font-size:clamp(20px,2.2vw,30px);font-weight:800;letter-spacing:-.03em;color:#fff}
+.pair .ok{background:#1E7A46}.pair .ng{background:#B3261E}
+#bot{display:block;width:100%;aspect-ratio:16/9;border-radius:18px;cursor:grab;touch-action:pan-y;box-shadow:0 0 0 1px rgba(255,255,255,.16)}
+#bot:active{cursor:grabbing}
+#bot:focus-visible{outline:3px solid var(--light);outline-offset:3px}
+.read{margin-top:12px;font-size:clamp(17px,1.7vw,23px);font-weight:800;letter-spacing:-.02em;color:var(--light);min-height:1.4em}
+.job .term{margin-top:22px}
+.job .term .db{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.3);color:#fff}
+.job .term .tabs .db.on{background:var(--light);border-color:var(--light);color:#06222E}
+.job .code pre{background:#04090C;border-color:rgba(255,255,255,.16);color:#DCEAF1;padding:18px 20px;border-radius:14px;font-size:13.5px}
+.job .code pre .c{color:#86A0AE}.job .code pre .s{color:#8FE3A8}.job .code pre .k{color:var(--light)}
+
 /* ── browse ── */
 .browse{padding-top:56px;scroll-margin-top:20px}
 .browse .big{margin-bottom:20px}
@@ -83,8 +109,8 @@
 .cats img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:scale .5s cubic-bezier(.2,.8,.2,1),filter .3s;filter:brightness(.62)}
 .cats b{position:absolute;left:16px;right:52px;bottom:13px;font-size:19px;font-weight:800;letter-spacing:-.02em;line-height:1.25;text-shadow:0 1px 10px rgba(0,0,0,.65)}
 .cats .c0 b{font-size:32px}
-.cats .c4 img{filter:invert(1) brightness(.75)}
-.cats .c4:hover img{filter:invert(1)}
+.cats .c8 img{filter:invert(1) brightness(.75)}
+.cats .c8:hover img{filter:invert(1)}
 .cats span{position:absolute;right:12px;bottom:12px;min-width:30px;padding:4px 8px;border-radius:999px;background:var(--light);color:#06222E;font-size:14px;font-weight:800;text-align:center}
 .cats button:hover img{scale:1.08;filter:brightness(.85)}
 .cats button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
@@ -132,6 +158,7 @@ footer.site a{color:var(--on2)}
 footer.site a:hover{color:#fff}
 
 @media (max-width:1000px){.maker{display:none}}
+@media (max-width:480px){header .ver{display:none}}
 @media (max-width:900px){
   .hero .in{grid-template-columns:1fr;gap:26px;padding:28px 18px 14px}
   .show{max-width:620px;min-width:0;justify-self:center}
@@ -142,6 +169,10 @@ footer.site a:hover{color:#fff}
   .usage{grid-template-columns:minmax(0,1fr);padding:26px 20px;gap:40px}
   .reel .picks{flex-basis:100%}
   .labband .in{grid-template-columns:1fr;gap:30px;padding:44px 18px 0}
+  .field{padding:36px 0 52px}
+  .field .in{padding:0 18px;gap:60px}
+  .job,.bot-job{grid-template-columns:minmax(0,1fr)}
+  .bot-job .say{order:-1}
   .labband .in > div{padding-bottom:0}
 }
 @media (max-width:700px){
@@ -163,6 +194,7 @@ footer.site a:hover{color:#fff}
   .cats b{font-size:16px;left:12px}
   .shelf h3{font-size:21px}
   .usage{margin-top:52px;border-radius:18px}
+  #bot{aspect-ratio:4/3.4}
   .run{grid-template-columns:96px minmax(0,1fr) 56px;gap:8px}
 }
 

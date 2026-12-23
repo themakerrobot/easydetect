@@ -13,7 +13,7 @@ const HEAD = { segment: "mask_decoder.onnx", pose: "pose.onnx" };
 
 const T = {
   en: {
-    navModels: "Models", navTry: "Try it on the web", navTryS: "Try it", navUse: "Use in code", model: "Model", fromHub: "Hub models", fromMine: "My model",
+    navModels: "Models", navTry: "Try it on the web", navTryS: "Try it", navUse: "Use in code", navInspect: "Defect inspection", navInspectS: "Inspect", model: "Model", fromHub: "Hub models", fromMine: "My model",
     mineDrop: "Drop .onnx files here, or click to choose",
     mineHint: "A model exported from the lab or easydetect. For keypoints or masks, also choose the .pose.onnx / .mask_decoder.onnx beside it.",
     input: "Input", open: "Open a picture or video", camOn: "Turn on the webcam", camOff: "Stop the webcam", camSwap: "Switch camera", drawOn: "Draw", drawOff: "Stop drawing", padClear: "Clear", padHint: "Draw with the mouse or a finger: it guesses as you draw",
@@ -21,7 +21,7 @@ const T = {
     found: "Found", foundHint: "Click a name to hide it or show it again.",
     privacy: "Pictures and videos are processed in this browser only: nothing is uploaded. Models download once and stay in the browser.",
     save: "Save the result", hello: "Start with one of these pictures", hello2: "Or drop your own picture or video here, or turn on the webcam.", samples: "Sample pictures", lazy: "The model is downloaded when you open a picture", tally: "found",
-    sAquarium: "Aquarium", sChess: "Chess", sRoad: "Road", sCat: "Cat", sDrawing: "Drawings",
+    sAquarium: "Aquarium", sChess: "Chess", sRoad: "Road", sCat: "Cat", sDrawing: "Drawings", sRail: "Rail fasteners", sPcb: "Board defects", sScrew: "Screws", sWaste: "Waste",
     detect: "Detection", segment: "Segmentation", pose: "Keypoints", classify: "Classification", px: "px", int8: "8-bit",
     loading: "Downloading", loadingRt: "Starting the runtime", ready: "Ready", noModel: "Pick a model first.",
     err: "Could not load: ", errList: "Could not read the model list from Hugging Face.", again: "Try again",
@@ -36,7 +36,7 @@ const T = {
     samDefault: "MobileSAM", poseDefault: "COCO people", epNow: "running on {0}",
   },
   ko: {
-    navModels: "모델", navTry: "웹에서 해 보기", navTryS: "해 보기", navUse: "코드로 쓰기", model: "모델", fromHub: "허브 모델", fromMine: "내 모델",
+    navModels: "모델", navTry: "웹에서 해 보기", navTryS: "해 보기", navUse: "코드로 쓰기", navInspect: "불량 검사", navInspectS: "검사", model: "모델", fromHub: "허브 모델", fromMine: "내 모델",
     mineDrop: ".onnx 파일을 끌어다 놓거나 클릭하여 선택하십시오",
     mineHint: "lab 또는 easydetect에서 내보낸 모델입니다. 포즈·세그 모델은 함께 있는 .pose.onnx / .mask_decoder.onnx도 같이 선택하십시오.",
     input: "입력", open: "사진 · 영상 열기", camOn: "웹캠 켜기", camOff: "웹캠 끄기", camSwap: "카메라 바꾸기", drawOn: "그려 보기", drawOff: "그리기 끝", padClear: "지우기", padHint: "마우스나 손가락으로 그려 보세요. 그리는 동안 맞혀요",
@@ -44,7 +44,7 @@ const T = {
     found: "찾은 것", foundHint: "이름을 클릭하면 숨기거나 다시 표시합니다.",
     privacy: "사진과 영상은 이 브라우저 안에서만 처리되며, 어디에도 업로드되지 않습니다. 모델은 최초 1회 내려받아 브라우저에 저장됩니다.",
     save: "결과 저장", hello: "예시 사진으로 시작하십시오", hello2: "직접 찍은 사진이나 영상을 여기에 끌어다 놓거나, 웹캠을 켜도 됩니다.", samples: "예시 사진", lazy: "사진을 열면 모델을 내려받습니다", tally: "개 찾음",
-    sAquarium: "수족관", sChess: "체스", sRoad: "도로", sCat: "고양이", sDrawing: "손그림",
+    sAquarium: "수족관", sChess: "체스", sRoad: "도로", sCat: "고양이", sDrawing: "손그림", sRail: "철도 체결구", sPcb: "기판 불량", sScrew: "나사", sWaste: "폐기물",
     detect: "감지", segment: "세그멘테이션", pose: "키포인트", classify: "분류", px: "px", int8: "8비트",
     loading: "받는 중", loadingRt: "실행기 준비 중", ready: "준비되었습니다", noModel: "먼저 모델을 선택하십시오.",
     err: "불러오지 못했습니다: ", errList: "Hugging Face에서 모델 목록을 불러오지 못했습니다.", again: "다시 시도",

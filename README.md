@@ -27,6 +27,8 @@ a Raspberry Pi. Apache-2.0 code and COCO weights.
 * **Accurate for its size**: ed-s, 0.485 COCO mAP50-95, 10M parameters, no NMS to tune.
 * **Fast without a GPU**: ed-s at 640 px in 26 ms on an Intel CPU, 38 ms on its NPU;
   318 ms on a Raspberry Pi 4B at 320 px in 8 bits.
+* **Defects from good pictures only**: about 30 of them, no labels, no GPU.
+* **For robots**: turn, forward and distance to an object, and a ROS 2 node.
 * **Boxes, masks, keypoints and classes** on one backbone.
 * **Ready models** for 200+ public datasets on [easydetect hub](https://huggingface.co/leeyunjai/easydetect-hub).
 
@@ -70,6 +72,44 @@ model.train(data="photos/", epochs=30)      # photos/<class>/*.jpg
 model("cat.jpg")[0].name                    # "cat"
 model.export(int8=True, data="photos/")     # best-int8.onnx for a Pi or a robot
 ```
+
+## Inspect
+
+Inspecting and the robot commands below come with 0.8.11. Until it is on PyPI:
+`pip install "git+https://github.com/themakerrobot/easydetect"`.
+
+```python
+from easydetect import Inspector
+
+check = Inspector()
+check.train("good/")                        # pictures of good products, no labels
+r = check("new.jpg")[0]
+r.ok, r.score, r.regions                    # False, 1.38, where it looks odd
+```
+
+![a good sensor, and one with bent pins marked](https://raw.githubusercontent.com/themakerrobot/easydetect/main/docs/assets/inspect.jpg)
+
+It learns what good looks like in about a minute on a CPU and marks what is unlike it.
+[Try it in your browser](https://themakerrobot.github.io/easydetect/inspect.html), or read
+[how to take the pictures](https://github.com/themakerrobot/easydetect/blob/main/docs/inspect.md).
+
+## Robots
+
+```python
+from easydetect import Detector, Follower
+
+model, follow = Detector("ed-s"), Follower("person")
+for r in model.track(source=0, stream=True):
+    move = follow(r)
+    robot.drive(move.forward, move.turn)    # your robot's own call
+```
+
+```bash
+easydetect ros model=ed-s image=/camera/image_raw                 # vision_msgs on /detections
+easydetect ros model=ed-s image=/camera/image_raw follow=person   # and /cmd_vel
+```
+
+[More on robots](https://github.com/themakerrobot/easydetect/blob/main/docs/robots.md).
 
 ## Models
 
@@ -150,6 +190,8 @@ easydetect hub     search=plant
 [Training](https://github.com/themakerrobot/easydetect/blob/main/docs/training.md) ·
 [Keypoints](https://github.com/themakerrobot/easydetect/blob/main/docs/pose.md) ·
 [Classification](https://github.com/themakerrobot/easydetect/blob/main/docs/classify.md) ·
+[Defects from good products](https://github.com/themakerrobot/easydetect/blob/main/docs/inspect.md) ·
+[Robots](https://github.com/themakerrobot/easydetect/blob/main/docs/robots.md) ·
 [Weights and offline use](https://github.com/themakerrobot/easydetect/blob/main/docs/weights.md) ·
 [Performance](https://github.com/themakerrobot/easydetect/blob/main/docs/performance.md) ·
 [Benchmarks](https://github.com/themakerrobot/easydetect/blob/main/docs/benchmarks.md) ·
@@ -162,6 +204,8 @@ easydetect hub     search=plant
 - 설치: `pip install easydetect`(추론) · `pip install "easydetect[train]"`(학습)
 - 사용: `Detector("ed-s")("photo.jpg")`, 학습은 `model.train(data="data.yaml")`
 - 분류: `Classifier("ed-s").train(data="photos/")`, 클래스마다 폴더 하나
+- 불량 검사: `Inspector().train("good/")`, 정상 사진만 30장쯤, 라벨 없이 CPU로 1분쯤
+- 로봇: `Follower("person")`이 회전·전진·거리를 알려 주고, `easydetect ros`는 ROS 2 노드
 - 라이선스: 코드·COCO 가중치 Apache-2.0(상용 가능). hub 모델은 데이터셋 조건을 따름
 - **파이보 기본 모델: ed-s 320 QAT 8비트, 파이보 4B 318 ms, COCO 0.376** (YOLO11s 300 ms, 0.365)
 - 내 사진으로 만들기: [easydetect lab](https://github.com/themakerrobot/easydetect-lab)

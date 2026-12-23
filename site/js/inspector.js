@@ -1,0 +1,129 @@
+// Apache-2.0
+/* Defects from good products only, in the browser: the same as easydetect's
+   Inspector (easydetect/inspector.py). Two networks (DINOv2 and a ResNet-18) say
+   what each 14 x 14 patch looks like, the good pictures' patches are kept, and a
+   new patch unlike all of them is odd. Pictures never leave the page. */
+import { runtime, fetchModel, ASSETS } from "./engine.js";
+
+export const NETWORK = `${ASSETS}/inspector/patches.onnx`;
+const PATCH = 14, DIM = 384, FOLDS = 5, BANK = 8000, ODDEST = .003, UNDER = .95;
+/* the closest of a memory's columns to each row of q, as two small ONNX files:
+   the most alike (MatMul, ReduceMax), and the nearest in a straight line */
+const ALIKE = "CAg6hwEKEQoBcQoBbRIBcyIGTWF0TXVsCi8KAXMSAXkiCVJlZHVjZU1heCoLCgRheGVzQAGgAQcqDwoIa2VlcGRpbXMYAKABAhIBY1oVCgFxEhAKDggBEgoKAxIBbgoDCIADWhUKAW0SEAoOCAESCgoDCIADCgMSAWtiEAoBeRILCgkIARIFCgMSAW5CBAoAEA0=";
+const NEAREST = "CAg6vwEKEQoBcQoBbRIBcyIGTWF0TXVsCg4KAXMKAXMSAWQiA0FkZAoPCgJtMgoBZBIBZSIDU3ViCi8KAWUSAXkiCVJlZHVjZU1pbioLCgRheGVzQAGgAQcqDwoIa2VlcGRpbXMYAKABAhIBbFoVCgFxEhAKDggBEgoKAxIBbgoDCIADWhUKAW0SEAoOCAESCgoDCIADCgMSAWtaFQoCbTISDwoNCAESCQoCCAEKAxIBa2IQCgF5EgsKCQgBEgUKAxIBbkIECgAQDQ==";
+
+export class Inspector {
+  /** The network, fetched once (44 MB) and kept in the browser's cache. */
+  static async load(onProgress, want = "auto") {
+    const { ort, gpu } = await runtime(want);
+    const bytes = await fetchModel(NETWORK, onProgress);
+    const me = new Inspector(); me.ort = ort; me.gpu = gpu;
+    const open = async (b) => {
+      for (const ep of gpu ? ["webgpu", "wasm"] : ["wasm"]) {
+        try { return await ort.InferenceSession.create(b, { executionProviders: [ep], graphOptimizationLevel: "all" }); }
+        catch (e) { if (ep === "wasm") throw e; }
+      }
+    };
+    me.net = await open(bytes);
+    const small = (s) => open(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)));
+    me.alike = await small(ALIKE); me.nearest = await small(NEAREST);
+    me.side = gpu ? 448 : 224;
+    return me;
+  }
+
+  /** The shape pictures like ``src`` are seen at: their own, with ``side``'s pixels. */
+  shapeFor(src) {
+    const w = src.videoWidth || src.naturalWidth || src.width, h = src.videoHeight || src.naturalHeight || src.height;
+    const s = Math.sqrt(Math.min(Math.max(w / h, 1 / 3), 3)), fit = (v) => Math.max(Math.round(this.side * v / PATCH), 5);
+    this.cols = fit(s); this.rows = fit(1 / s);
+  }
+
+  /** What each patch of a picture looks like, 384 numbers from each network. */
+  async patches(src) {
+    const W = this.cols * PATCH, H = this.rows * PATCH, c = this.pad ??= document.createElement("canvas"); c.width = W; c.height = H;
+    const g = c.getContext("2d", { willReadFrequently: true }); g.imageSmoothingQuality = "high"; g.drawImage(src, 0, 0, W, H);
+    const px = g.getImageData(0, 0, W, H).data, n = W * H, x = new Float32Array(3 * n);
+    for (let i = 0, j = 0; i < n; i++, j += 4) { x[i] = px[j] / 255; x[n + i] = px[j + 1] / 255; x[2 * n + i] = px[j + 2] / 255; }
+    const out = await this.net.run({ images: new this.ort.Tensor("float32", x, [1, 3, H, W]) });
+    return [Float32Array.from(out.what.data), Float32Array.from(out.texture.data)];
+  }
+
+  /** How far each patch is from the closest one remembered; k: which network. */
+  async distance(patches, bank, k) {
+    const { Tensor } = this.ort, q = new Tensor("float32", patches, [patches.length / DIM, DIM]), m = new Tensor("float32", bank.turned, [DIM, bank.square.length]);
+    if (k === 0) { const { y } = await this.alike.run({ q, m }); return Float32Array.from(y.data, (v) => 1 - v); }
+    const { y } = await this.nearest.run({ q, m, m2: new Tensor("float32", bank.square, [1, bank.square.length]) });
+    return Float32Array.from(y.data, (v, i) => { let s = 0; for (let j = i * DIM; j < (i + 1) * DIM; j++) s += patches[j] ** 2; return Math.sqrt(Math.max(v + s, 0)); });
+  }
+
+  /** Learn from the patches of good pictures; the limit is what they differ by. */
+  async learn(all, onProgress = () => {}) {
+    const each = all[0][0].length / DIM, keep = Math.min(each, Math.floor(BANK / all.length)), folds = Math.min(FOLDS, all.length);
+    const picks = all.map(() => {                      // as many patches from every picture
+      const order = Array.from({ length: each }, (_, i) => i);
+      for (let i = 0; i < keep; i++) { const j = i + Math.floor(Math.random() * (each - i)); [order[i], order[j]] = [order[j], order[i]]; }
+      return order.slice(0, keep);
+    });
+    const kept = [0, 1].map((k) => all.map((p, a) => picks[a].map((i) => p[k].subarray(i * DIM, (i + 1) * DIM))));
+    const apart = [[], []]; let done = 0;              // each good picture against the others
+    for (let f = 0; f < folds; f++) for (const k of [0, 1]) {
+      const others = remember(kept[k].filter((_, i) => i % folds !== f).flat());
+      for (let i = f; i < all.length; i += folds) { apart[k][i] = await this.distance(all[i][k], others, k); onProgress(++done, 2 * all.length); }
+    }
+    this.norms = apart.map((d) => spread(d.flatMap((v) => Array.from(v))));
+    const ranked = all.map((_, i) => score(this.odd([apart[0][i], apart[1][i]]))).sort((a, b) => a - b);
+    const at = UNDER * (ranked.length - 1), lo = Math.floor(at), hi = Math.min(lo + 1, ranked.length - 1);
+    this.limit = Math.max(ranked[lo] + (at - lo) * (ranked[hi] - ranked[lo]), 1e-6);
+    this.banks = kept.map((v) => remember(v.flat()));
+  }
+  odd([a, b]) { const [[ma, sa], [mb, sb]] = this.norms; return a.map((v, i) => (v - ma) / sa + (b[i] - mb) / sb); }
+
+  /** ``{ok, score, heat, cols, rows}`` of a picture: heat has a number a patch, over 1 is odd. */
+  async check(src) {
+    const p = await this.patches(src), d = [await this.distance(p[0], this.banks[0], 0), await this.distance(p[1], this.banks[1], 1)];
+    const heat = this.odd(d).map((v) => Math.max(v / this.limit, 0)), s = score(heat);
+    return { ok: s <= 1, score: s, heat, cols: this.cols, rows: this.rows };
+  }
+}
+
+/* the mean of the oddest patches */
+function score(heat) { const k = Math.max(1, Math.round(heat.length * ODDEST)); return heat.slice().sort().slice(-k).reduce((a, b) => a + b, 0) / k; }
+function spread(v) { let m = 0; for (const x of v) m += x; m /= v.length; let s = 0; for (const x of v) s += (x - m) ** 2; return [m, Math.max(Math.sqrt(s / v.length), 1e-6)]; }
+function remember(rows) {                              // k vectors -> 384 x k, and their squared lengths
+  const k = rows.length, turned = new Float32Array(DIM * k), square = new Float32Array(k);
+  rows.forEach((r, j) => { let s = 0; for (let i = 0; i < DIM; i++) { turned[i * k + j] = r[i]; s += r[i] ** 2; } square[j] = s; });
+  return { turned, square };
+}
+
+/** The picture with its odd parts tinted and boxed, onto ``c``. */
+export function drawInspection(c, src, { heat, cols, rows, ok }) {
+  const w = src.videoWidth || src.naturalWidth || src.width, h = src.videoHeight || src.naturalHeight || src.height;
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  const g = c.getContext("2d"); g.drawImage(src, 0, 0, w, h);
+  const small = document.createElement("canvas"); small.width = cols; small.height = rows;
+  const sg = small.getContext("2d"), px = sg.createImageData(cols, rows);
+  heat.forEach((v, i) => px.data.set([235, 40, 40, Math.round(Math.min(Math.max((v - .7) / .6, 0), 1) * 150)], i * 4));
+  sg.putImageData(px, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(small, 0, 0, w, h);
+  if (ok) return;
+  g.strokeStyle = "rgb(235,40,40)"; g.lineWidth = Math.max(2, w / 260);
+  for (const [x1, y1, x2, y2] of spots(heat, cols, rows)) g.strokeRect(x1 / cols * w, y1 / rows * h, (x2 - x1) / cols * w, (y2 - y1) / rows * h);
+}
+
+/** Boxes, in patches, around the touching patches over the limit. */
+function spots(heat, cols, rows) {
+  const n = cols * rows, seen = new Uint8Array(n), out = [];
+  for (let s = 0; s < n; s++) {
+    if (seen[s] || heat[s] <= 1) continue;
+    const todo = [s]; seen[s] = 1; let x1 = cols, y1 = rows, x2 = 0, y2 = 0;
+    while (todo.length) {
+      const i = todo.pop(), x = i % cols, y = (i - x) / cols;
+      x1 = Math.min(x1, x); y1 = Math.min(y1, y); x2 = Math.max(x2, x + 1); y2 = Math.max(y2, y + 1);
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const a = x + dx, b = y + dy, j = b * cols + a;
+        if (a >= 0 && b >= 0 && a < cols && b < rows && !seen[j] && heat[j] > 1) { seen[j] = 1; todo.push(j); }
+      }
+    }
+    out.push([x1, y1, x2, y2]);
+  }
+  return out;
+}

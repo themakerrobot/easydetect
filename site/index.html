@@ -19,6 +19,7 @@
   <nav>
     <a class="navlink on" href="#models" data-t="navModels">모델</a>
     <a class="navlink" href="try.html"><span class="wide" data-t="navTry">웹에서 해 보기</span><span class="narrow" data-t="navTryS">해 보기</span></a>
+    <a class="navlink" href="inspect.html"><span class="wide" data-t="navInspect">불량 검사</span><span class="narrow" data-t="navInspectS">검사</span></a>
     <a class="navlink ext-link" href="#use" data-t="navUse">코드로 쓰기</a>
   </nav>
   <span class="grow"></span>
@@ -47,6 +48,21 @@
   <div class="reel"><div class="picks" id="picks" role="group"></div><button type="button" class="hold" id="hold"></button></div>
 </section>
 <section class="wall" id="wall" hidden></section>
+
+<section class="field">
+  <div class="in">
+    <article class="job insp-job">
+      <div class="say"><h2 class="big" data-t="inspTitle"></h2><p data-t="inspLead"></p><a class="db go" href="inspect.html" data-t="inspTry"></a></div>
+      <figure><div class="pair"><div><img src="samples/inspect/show-good.jpg" alt="" loading="lazy" width="720" height="555"><b class="ok" data-t="inspOk"></b></div><div><img src="samples/inspect/show-bad.jpg" alt="" loading="lazy" width="720" height="555"><b class="ng" data-t="inspNg"></b></div></div>
+        <figcaption data-t="inspCredit"></figcaption></figure>
+    </article>
+    <article class="job bot-job">
+      <figure><canvas id="bot" tabindex="0" role="img"></canvas><div class="read num" id="botSays"></div><figcaption data-t="botNote"></figcaption></figure>
+      <div class="say"><h2 class="big" data-t="botTitle"></h2><p data-t="botLead"></p>
+        <div class="term" id="bot-term"></div></div>
+    </article>
+  </div>
+</section>
 
 <div class="page">
   <section class="browse" id="models">
@@ -98,9 +114,8 @@ const HF = "https://huggingface.co";
 const RAW = `${HF}/${REPO}/resolve/main`;
 const $ = (id) => document.getElementById(id);
 
-const ORDER = ["Getting started", "General objects", "Everyday objects", "People, safety and traffic", "Animals and environment",
-  "Agriculture and plants", "Underwater", "Aerial and earth", "Medical and microscopy", "Documents and screens",
-  "Industry and electronics", "Games and video", "Other"];
+const ORDER = ["Industry and electronics", "People, safety and traffic", "General objects", "Everyday objects", "Agriculture and plants", "Aerial and earth",
+  "Medical and microscopy", "Documents and screens", "Animals and environment", "Underwater", "Games and video", "Getting started", "Other"];
 const CAT_KO = {
   "Getting started": "처음 해 보기", "General objects": "일반 물체", "Everyday objects": "생활 물건", "People, safety and traffic": "사람 · 안전 · 교통",
   "Animals and environment": "동물 · 환경", "Agriculture and plants": "농업 · 식물", "Underwater": "수중",
@@ -116,10 +131,15 @@ const T = {
     camDenied: "The camera is blocked: allow it in the address bar, then try again.", camNone: "No camera found.",
     camBusy: "Another app is using the camera. Close it and try again.", camNoApi: "This browser cannot open a camera here (it needs https).",
     tryHead: "Quick start",
-    title: "{n} models that find things in pictures",
-    lead: "From aquarium fish to road traffic, trained on {d} public datasets. Pick one and run it on a CPU, GPU, Intel NPU or Raspberry Pi.",
+    navInspect: "Defect inspection", navInspectS: "Inspect",
+    title: "{n} models that give machines eyes",
+    lead: "Board defects, missing rail fasteners, waste on a belt: trained on {d} public datasets. Pick one and run it on a CPU, GPU, Intel NPU or Raspberry Pi.",
+    inspTitle: "Show it good products. It finds the defects.", inspLead: "Defects are rare, and their pictures rarer. Inspector learns from about 30 pictures of good products, with no labels and no GPU, and marks what looks unlike them.",
+    inspTry: "Try it with your webcam", inspOk: "Good", inspNg: "Defect", inspCredit: "Pictures: VisA (Zou et al.), CC BY 4.0. Learnt from 15 good ones; neither of these was among them.",
+    botTitle: "From a box in a picture to a robot that moves", botLead: "Follower turns what the camera finds into turn, forward and distance. With ROS 2, one command goes from the camera's topic to /cmd_vel.",
+    botNote: "A simulation: drag the crate. The numbers come from the same arithmetic as the package.", botSee: "turn {t}  forward {f}  {d} m", botNear: "arrived  {d} m", botLost: "not seen: Follower says stop, the robot looks around", botAria: "A simulated robot goes to a crate you can move with the arrow keys",
     navUse: "Use in code", findHead: "What do you want to find?", hold: "Pause", play: "Play", wallHead: "What the models found", browseAll: "Browse the models", speedHead: "Speed and score", raceNote: "COCO mAP50-95 beside each name; the bars are the time for one picture (shorter is faster).", seeAll: "See all {n}", more: "Show {n} more", results: "{n} datasets",
-    sAquarium: "Aquarium", sChess: "Chess", sRoad: "Road", sCat: "Cat", sDrawing: "Drawings", showSaid: "found", showTry: "Run it on this picture yourself", showPic: "Picture",
+    sAquarium: "Aquarium", sChess: "Chess", sRoad: "Road", sCat: "Cat", sDrawing: "Drawings", sRail: "Rail fasteners", sPcb: "Board defects", sScrew: "Screws", sWaste: "Waste", showSaid: "found", showTry: "Run it on this picture yourself", showPic: "Picture",
     thModel: "Model", thScore: "COCO mAP50-95", thSpeed: "Time per picture",
     datasets: "datasets", models: "models",
     licShort: "The code and the base models (ed-s, ed-l) are Apache-2.0. Each model follows the license of its dataset; please review it before commercial use.",
@@ -155,10 +175,15 @@ const T = {
     camDenied: "카메라 권한이 차단되어 있습니다. 주소창에서 카메라를 허용한 뒤 다시 시도해 주십시오.", camNone: "카메라를 찾을 수 없습니다.",
     camBusy: "다른 앱이 카메라를 사용 중입니다. 해당 앱을 종료한 뒤 다시 시도해 주십시오.", camNoApi: "이 브라우저에서는 카메라를 사용할 수 없습니다(https 필요).",
     tryHead: "빠른 시작",
-    title: "사진에서 물체를 찾는 모델 {n}개",
-    lead: "수족관 물고기부터 도로 위 차량까지, 공개 데이터셋 {d}개로 학습했습니다. 골라서 CPU, GPU, 인텔 NPU, 라즈베리파이에서 바로 실행하십시오.",
+    navInspect: "불량 검사", navInspectS: "검사",
+    title: "로봇과 설비의 눈이 되는 모델 {n}개",
+    lead: "기판 불량, 빠진 철도 체결구, 선별할 폐기물까지. 공개 데이터셋 {d}개로 학습한 모델을 골라 CPU, GPU, 인텔 NPU, 라즈베리파이에서 바로 실행하십시오.",
+    inspTitle: "정상 제품만 보여 주면 불량을 찾습니다", inspLead: "불량은 드물고, 불량 사진은 더 드뭅니다. Inspector는 정상 사진 30장 정도만으로 라벨도 GPU도 없이 배우고, 정상과 다른 곳을 표시합니다.",
+    inspTry: "웹캠으로 해 보기", inspOk: "정상", inspNg: "불량", inspCredit: "사진: VisA (Zou et al.), CC BY 4.0. 정상 사진 15장만 배웠고, 이 두 장은 그때 쓰지 않았습니다.",
+    botTitle: "찾은 상자가 로봇의 움직임이 됩니다", botLead: "Follower는 카메라가 찾은 것을 회전, 전진, 거리로 바꿉니다. ROS 2에서는 명령 하나로 카메라 토픽에서 /cmd_vel까지 이어집니다.",
+    botNote: "시뮬레이션입니다. 상자를 끌어 보십시오. 숫자는 패키지와 같은 계산으로 나옵니다.", botSee: "회전 {t}  전진 {f}  {d} m", botNear: "도착  {d} m", botLost: "보이지 않음: Follower는 정지, 로봇은 둘러보는 중", botAria: "방향키로 옮길 수 있는 상자를 로봇이 따라가는 시뮬레이션",
     navUse: "코드로 쓰기", findHead: "무엇을 찾고 싶으십니까?", hold: "멈춤", play: "재생", wallHead: "모델들이 찾은 것", browseAll: "모델 둘러보기", speedHead: "속도와 점수", raceNote: "이름 옆 숫자는 COCO mAP50-95이고, 막대는 사진 한 장을 처리하는 시간입니다. 짧을수록 빠릅니다.", seeAll: "{n}개 모두 보기", more: "{n}개 더 보기", results: "데이터셋 {n}개",
-    sAquarium: "수족관", sChess: "체스", sRoad: "도로", sCat: "고양이", sDrawing: "손그림", showSaid: "개 찾음", showTry: "이 사진으로 직접 해 보기", showPic: "사진",
+    sAquarium: "수족관", sChess: "체스", sRoad: "도로", sCat: "고양이", sDrawing: "손그림", sRail: "철도 체결구", sPcb: "기판 불량", sScrew: "나사", sWaste: "폐기물", showSaid: "개 찾음", showTry: "이 사진으로 직접 해 보기", showPic: "사진",
     thModel: "모델", thScore: "COCO mAP50-95", thSpeed: "한 장 처리 시간",
     datasets: "데이터셋", models: "모델",
     licShort: "코드와 기본 모델(ed-s, ed-l)은 Apache-2.0입니다. 각 모델은 학습 데이터셋의 라이선스를 따르므로, 상업적 사용 전 확인하시기 바랍니다.",
@@ -383,10 +408,10 @@ function renderWall() {
 }
 /* the categories as pictures, while nothing is picked or typed */
 const CAT_PIC = { "Underwater": "aquarium", "People, safety and traffic": "road", "Animals and environment": "cat", "Games and video": "chess", "Getting started": "drawing",
-  "Medical and microscopy": "wall/rf100-mitosis-gjs3g", "Agriculture and plants": "wall/gwhd", "Aerial and earth": "wall/rf100vl-uavdet-small", "Industry and electronics": "wall/rf100vl-2024-frc",
+  "Medical and microscopy": "wall/rf100-mitosis-gjs3g", "Agriculture and plants": "wall/gwhd", "Aerial and earth": "wall/rf100vl-uavdet-small", "Industry and electronics": "screw",
   "Documents and screens": "wall/coco-text", "Everyday objects": "wall/rf100-pills-sxdht", "General objects": "wall/coco", "Other": "wall/rf100-soda-bottles" };
-const CAT_AT = ["Underwater", "People, safety and traffic", "Animals and environment", "Games and video", "Getting started", "Medical and microscopy",
-  "Agriculture and plants", "Aerial and earth", "Industry and electronics", "Documents and screens", "Everyday objects", "General objects", "Other"];
+const CAT_AT = ["Industry and electronics", "People, safety and traffic", "Agriculture and plants", "Aerial and earth", "Medical and microscopy", "Animals and environment",
+  "Underwater", "Games and video", "Getting started", "Documents and screens", "Everyday objects", "General objects", "Other"];
 function renderCats() {
   const plain = !S.cat && !S.q.trim() && S.sort === "name" && S.datasets.length;
   $("cats").hidden = !plain; $("chips").hidden = !!plain;
@@ -507,7 +532,17 @@ function play() {
 new IntersectionObserver(([e]) => { inView = e.isIntersecting; play(); }, { threshold: .25 }).observe($("hero"));
 document.addEventListener("visibilitychange", play);
 $("hold").addEventListener("click", () => { playing = !playing; drawShow(showing, playing); play(); });
-fetch("samples/samples.json").then((r) => r.json()).then((s) => { samples = s; $("show").hidden = false; drawShow(s[0].id); play(); for (const x of s) new Image().src = `samples/${x.id}.jpg`; }).catch(() => {});
+fetch("samples/samples.json").then((r) => r.json()).then((s) => { samples = s.slice(0, 5); $("show").hidden = false; drawShow(s[0].id); play(); for (const x of s) new Image().src = `samples/${x.id}.jpg`; }).catch(() => {});
+/* the robot: js/robot-sim.js */
+import("./js/robot-sim.js").then(({ start }) => start($("bot"), (m) => {
+  const said = t(!m.found ? "botLost" : m.near ? "botNear" : "botSee").replace("{t}", (m.turn >= 0 ? "+" : "") + m.turn.toFixed(2)).replace("{f}", m.forward.toFixed(2)).replace("{d}", (m.distance ?? 0).toFixed(1));
+  if ($("botSays").textContent !== said) $("botSays").textContent = said;
+}));
+function botTerm() {
+  $("bot").setAttribute("aria-label", t("botAria"));
+  term("bot-term", [["ROS 2", "# easydetect 0.8.11+\neasydetect ros model=best.onnx \\\n  image=/camera/image_raw follow=box"],
+    [t("python"), `# easydetect 0.8.11+\nfrom easydetect import Detector, Follower\n\nmodel, follow = Detector("best.onnx"), Follower("box")\nfor r in model.track(source=0, stream=True):\n    move = follow(r)\n    robot.drive(move.forward, move.turn)`]]);
+}
 /* the speed bars grow when they are first seen */
 new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { $("proof").classList.add("go"); o.disconnect(); } }, { threshold: .3 }).observe($("proof"));
 
@@ -770,7 +805,7 @@ function applyLang() {
   $("q").placeholder = t("search");
   $("sort").innerHTML = `<option value="name">${esc(t("sortName"))}</option><option value="score">${esc(t("sortScore"))}</option><option value="classes">${esc(t("sortClasses"))}</option>`;
   $("sort").value = S.sort;
-  heroTerm(); renderFacts();
+  heroTerm(); botTerm(); renderFacts();
   if (S.datasets.length) { renderAll(); if ($("detail").open && current) drawDetail(); }
 }
 $("lang").addEventListener("click", () => { lang = lang === "ko" ? "en" : "ko"; try { localStorage.setItem("hub.lang", lang); } catch {} applyLang(); });

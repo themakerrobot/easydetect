@@ -47,12 +47,17 @@ easydetect follow model=best.onnx source=0 target=box height=0.3 stop=0.5
 ## ROS 2
 
 ```bash
+sudo apt install ros-<distro>-vision-msgs python3-venv
 source /opt/ros/<distro>/setup.bash
-sudo apt install ros-<distro>-vision-msgs
-pip install easydetect
+python3 -m venv --system-site-packages ~/easydetect-env
+source ~/easydetect-env/bin/activate
+pip install easydetect "numpy<2" "opencv-python<4.12"
 
 easydetect ros model=ed-s image=/camera/image_raw
 ```
+
+The environment sees ROS 2's Python packages and keeps easydetect's away from
+Ubuntu's. The two limits hold NumPy at the version ROS 2 was built with.
 
 | topic | type | |
 | --- | --- | --- |

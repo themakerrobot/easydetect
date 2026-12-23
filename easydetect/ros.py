@@ -9,7 +9,7 @@ in ``/compressed``) and publishes ``vision_msgs/Detection2DArray`` on
 ``/detections``. With ``follow=<class>`` it also publishes the velocity that
 goes to that object, ``geometry_msgs/Twist`` on ``/cmd_vel``. Pictures need no
 cv_bridge. Run it in a shell where ROS 2 is sourced, with ``ros-<distro>-vision-msgs``
-installed.
+installed (docs/robots.md has the commands).
 """
 
 from __future__ import annotations

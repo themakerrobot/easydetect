@@ -3,6 +3,8 @@
 What a camera sees, turned into what a robot does: the numbers to follow an
 object, and a ROS 2 node.
 
+From easydetect 0.8.11. Until it is on PyPI: `pip install "git+https://github.com/themakerrobot/easydetect"`.
+
 ## Follow an object
 
 ```python

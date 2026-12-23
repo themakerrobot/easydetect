@@ -14,6 +14,8 @@ tags:
   - npu
   - raspberry-pi
   - coco
+  - anomaly-detection
+  - robotics
 widget:
   - src: https://huggingface.co/datasets/mishig/sample_images/resolve/main/savanna.jpg
     example_title: Savanna
@@ -51,6 +53,9 @@ easydetect:
   on its NPU with the CPU left free. ed-s at 320 px in 8 bits: 318 ms on a Raspberry Pi 4B.
 - **Light to install.** `pip install easydetect` brings numpy, OpenCV, OpenVINO and ONNX
   Runtime. PyTorch only when you train.
+- **Defects from good pictures only** (from 0.8.11). `Inspector` learns from about 30 pictures of good
+  products on a CPU, no labels, and marks what looks unlike them.
+- **For robots** (from 0.8.11). Turn, forward and distance to an object, and a ROS 2 node.
 - **More than boxes.** Masks (MobileSAM), 17 body keypoints, and image classification on
   the same backbone.
 - **Ready models.** [easydetect hub](https://huggingface.co/leeyunjai/easydetect-hub) has

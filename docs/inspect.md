@@ -85,6 +85,9 @@ good pictures each at 448 px, with the limit it sets itself:
 | pipe fryum | 0.997 | 98% | 4% |
 | **mean** | **0.953** | **74%** | **4%** |
 
+From 30 good pictures instead of 100 the mean is 0.942 (70% caught, 6% of the good
+ones stopped): enough to begin with, and more helps where products vary.
+
 AUROC is the chance that a defect scores above a good product: 0.5 is a guess, 1 is
 always. The two networks and how they are combined were chosen on four of these
 products (circuit board 1, both macaroni, capsules), so expect a little less elsewhere.

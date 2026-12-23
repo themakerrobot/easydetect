@@ -70,6 +70,22 @@ jobs:
       - name: Everything else (torch tests skip)
         run: pytest -q
 
+  ros:
+    name: ROS 2 node (Jazzy)
+    runs-on: ubuntu-latest
+    container: ros:jazzy-ros-base
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install
+        run: |
+          apt-get update && apt-get install -y ros-jazzy-vision-msgs python3-pip libgl1 libglib2.0-0
+          pip install --break-system-packages -e .
+      - name: A picture for a camera, detections and a velocity back
+        shell: bash
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          python3 tests/ros_check.py
+
   build:
     runs-on: ubuntu-latest
     steps:

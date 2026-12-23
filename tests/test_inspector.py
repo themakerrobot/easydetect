@@ -1,0 +1,150 @@
+# Apache-2.0
+"""Inspector: good products in, defects told apart. A stand-in network (each
+patch's mean colour) takes DINOv2's place, so nothing is downloaded."""
+
+from __future__ import annotations
+
+import json
+
+import numpy as np
+import pytest
+
+from easydetect import Inspector
+from easydetect.errors import EasyDetectError, ModelNotFoundError
+from easydetect.inspector import auroc, split_folder
+from easydetect.utils.imageio import imwrite
+
+SIZE = 140          # 10 x 10 patches
+
+
+@pytest.fixture(autouse=True)
+def stand_in(monkeypatch):
+    def network(self):
+        def run(x):
+            rows, cols = x.shape[2] // 14, x.shape[3] // 14
+            means = x[0].reshape(3, rows, 14, cols, 14).mean((2, 4)).transpose(1, 2, 0) - 0.3
+            out = np.zeros((rows, cols, 384), np.float32)
+            out[..., :3] = means
+            return [out / np.linalg.norm(out, axis=-1, keepdims=True), out]
+        return run
+    monkeypatch.setattr(Inspector, "_network", network)
+
+
+def product(seed: int, defect: tuple[int, int] | None = None) -> np.ndarray:
+    """A green board with a little noise; ``defect`` puts a red spot at (x, y)."""
+    rng = np.random.default_rng(seed)
+    img = np.full((280, 420, 3), (60, 170, 60), np.uint8)
+    img = np.clip(img + rng.normal(0, 6, img.shape), 0, 255).astype(np.uint8)
+    if defect:
+        x, y = defect
+        img[y:y + 40, x:x + 60] = (30, 30, 220)
+    return img
+
+
+@pytest.fixture
+def folder(tmp_path):
+    for i in range(12):
+        (tmp_path / "양품").mkdir(exist_ok=True)
+        imwrite(tmp_path / "양품" / f"{i}.png", product(i))
+    (tmp_path / "불량").mkdir()
+    imwrite(tmp_path / "불량" / "a.png", product(99, (200, 100)))
+    return tmp_path
+
+
+@pytest.fixture
+def trained(folder, tmp_path):
+    check = Inspector(verbose=False)
+    check.train(folder, imgsz=SIZE, project=tmp_path / "runs")
+    return check
+
+
+def test_tells_a_defect_from_a_good_one_and_where(trained):
+    good, bad = trained(product(50))[0], trained(product(51, (200, 100)))[0]
+    assert good.ok and good.score <= 1 and good.regions == []
+    assert not bad.ok and bad.score > 1
+    x1, y1, x2, y2 = bad.regions[0]["box"]
+    assert x1 <= 210 and y1 <= 110 and x2 >= 250 and y2 >= 130         # over the spot
+    assert (x2 - x1) * (y2 - y1) < 0.25 * 280 * 420
+    assert json.loads(json.dumps(bad.summary()))["ok"] is False
+    assert bad.heatmap.shape == (280, 420)
+
+
+def test_a_saved_inspector_answers_the_same(trained):
+    again = Inspector(trained.model_path, verbose=False)
+    img = product(51, (200, 100))
+    assert again(img)[0].score == pytest.approx(trained(img)[0].score, rel=0.05)
+    assert again.imgsz == SIZE and again.info["pictures"] == 12
+
+
+def test_a_moved_limit_is_saved_with_it(trained, tmp_path):
+    img = product(51, (200, 100))
+    before = trained(img)[0].score
+    trained.limit *= 2
+    again = Inspector(trained.save(tmp_path / "line.npz"), verbose=False)
+    assert again(img)[0].score == pytest.approx(before / 2, rel=0.05)
+    with pytest.raises(EasyDetectError):
+        Inspector().save(tmp_path / "none.npz")
+
+
+def test_only_the_area_is_looked_at(folder, tmp_path):
+    check = Inspector(verbose=False)
+    check.train(folder, imgsz=SIZE, area=(0, 0, 0.4, 1), project=tmp_path / "runs")
+    outside, inside = check(product(51, (300, 100)))[0], check(product(51, (60, 100)))[0]
+    assert outside.ok and not inside.ok
+    assert inside.regions[0]["box"][2] <= 0.4 * 420 + 1
+    assert Inspector(check.model_path)(product(51, (300, 100)))[0].ok
+    assert inside.plot().shape == (280, 420, 3)
+
+
+def test_pictures_are_drawn_on_a_copy_and_saved(trained, tmp_path):
+    img = product(51, (200, 100))
+    before = img.copy()
+    result = trained(img)[0]
+    assert (result.plot() != before).any() and (img == before).all()
+    assert result.save(tmp_path / "out" / "a.jpg").is_file()
+
+
+def test_val_counts_caught_and_false_alarms(trained, folder):
+    out = trained.val(folder)
+    assert out["auroc"] == 1 and out["caught"] == 1 and out["false_alarms"] == 0
+    with pytest.raises(EasyDetectError, match="bad/"):
+        trained.val(folder / "양품")
+
+
+def test_folders(folder):
+    good, bad = split_folder(folder)
+    assert len(good) == 12 and len(bad) == 1
+    assert len(split_folder(folder / "양품")[0]) == 12
+    with pytest.raises(FileNotFoundError):
+        split_folder(folder / "none")
+
+
+def test_what_cannot_work_is_said(folder, tmp_path):
+    check = Inspector(verbose=False)
+    with pytest.raises(EasyDetectError, match="no good products yet"):
+        check(product(0))
+    with pytest.raises(EasyDetectError, match="at least 5"):
+        check.train([product(0)] * 3)
+    with pytest.raises(EasyDetectError, match="multiple of 14"):
+        check.train(folder, imgsz=640)
+    with pytest.raises(EasyDetectError, match="area"):
+        check.train(folder, imgsz=SIZE, area=(0.5, 0, 0.2, 1))
+    (tmp_path / "x.npz").write_bytes(b"nothing")
+    with pytest.raises(ModelNotFoundError, match="not an inspector"):
+        Inspector(tmp_path / "x.npz")
+
+
+def test_auroc():
+    assert auroc([0.1, 0.2], [0.3, 0.4]) == 1
+    assert auroc([0.1, 0.4], [0.1, 0.4]) == 0.5
+
+
+def test_command_line(folder, tmp_path, monkeypatch, capsys):
+    from easydetect.cli import main
+
+    monkeypatch.chdir(tmp_path)
+    assert main(["train", "task=inspect", f"data={folder}", f"imgsz={SIZE}"]) == 0
+    assert main(["predict", "model=runs/inspect/train/best.npz", f"source={folder / '불량'}"]) == 0
+    assert "NG" in capsys.readouterr().out
+    assert main(["val", "model=runs/inspect/train/best.npz", f"data={folder}"]) == 0
+    assert main(["export", "task=inspect"]) == 2

@@ -307,7 +307,7 @@ def _split_folders(classes: Path, out: Path, skip: tuple[str, ...] = ()) -> dict
     each class held out by a hash of its class and file name; pictures per split."""
     import zlib
 
-    from easydetect.classify import IMG_EXT
+    from easydetect.pictures import IMG_EXT
 
     count = {"train": 0, "val": 0}
     for folder in sorted(p for p in classes.iterdir() if p.is_dir() and p.name not in skip):

@@ -40,6 +40,18 @@ tools/train_pose.py on the COCO 2017 person keypoint annotations, (c) the COCO
 Consortium, Creative Commons Attribution 4.0 (https://cocodataset.org), and
 started from the D-FINE COCO backbone above.
 
+easydetect.Inspector downloads a file made by tools/convert_inspector.py
+(inspector/patches.onnx on the weights mirror, with its LICENSE) from two networks:
+
+* DINOv2 (https://github.com/facebookresearch/dinov2), Copyright (c) Meta
+  Platforms, Inc. and affiliates, Apache License 2.0: ViT-S/14, unchanged but for
+  its number format.
+* timm (https://github.com/huggingface/pytorch-image-models), Copyright Ross
+  Wightman, Apache License 2.0: resnet18.a1_in1k, up to its third stage.
+
+It compares them as PatchCore does (Roth et al., CVPR 2022), written here from the paper.
+easydetect hub's sample of it uses VisA pictures (Zou et al., ECCV 2022), CC BY 4.0.
+
 No code or weights from AGPL-licensed projects are included. Only D-FINE's
 COCO-trained checkpoints are used; checkpoints pretrained on Objects365 are not.
 

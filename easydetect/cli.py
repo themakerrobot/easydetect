@@ -5,7 +5,8 @@
     easydetect train   model=ed-s data=data.yaml epochs=100 imgsz=640
     easydetect val     model=best.pt data=data.yaml
     easydetect export  model=best.pt format=openvino half=true
-  easydetect serve   model=best.onnx host=0.0.0.0 port=8000
+    easydetect serve   model=best.onnx host=0.0.0.0 port=8000
+    easydetect follow  model=ed-s source=0 target=person
     easydetect track   model=best.pt source=video.mp4
 """
 
@@ -14,7 +15,8 @@ from __future__ import annotations
 import sys
 from typing import Any
 
-MODES = ("predict", "track", "train", "val", "export", "serve", "benchmark", "hub")
+MODES = ("predict", "track", "follow", "train", "val", "export", "serve", "ros", "benchmark",
+         "hub")
 
 HELP = """easydetect — real-time object detection (ed), Apache-2.0
 
@@ -23,17 +25,19 @@ Usage:  easydetect <mode> key=value ...
 Modes:
   predict   run detection on an image / folder / video / url / camera
   track     predict and keep an id on each box across frames
+  follow    say how a robot goes to an object: turn and forward, one JSON line a frame
   train     train on a data.yaml dataset (images/ + labels/*.txt)
   val       COCO-style mAP50 / mAP50-95 on the val split
   export    write an OpenVINO IR (or ONNX) next to the checkpoint
   serve     answer POST /predict with detections as JSON (an HTTP server)
+  ros       a ROS 2 node: camera topic in, detections (and cmd_vel) out
   benchmark time models on this machine (OpenVINO and ONNX Runtime; no PyTorch needed)
   hub       list the models trained on public datasets (model=hub:<dataset>/<model>)
 
 Common keys:
   model=ed-n|s|m|l|x|best.pt|model.xml|hub:taco/ed-s-640   source=bus.jpg|dir|video.mp4|0|url
   data=data.yaml  epochs=100  imgsz=640  batch=8  conf=0.5  iou=0.7|none  device=0|cpu|AUTO
-  contain=0.8  task=segment|pose|classify  project=runs  name=predict  save=true  show=false
+  contain=0.8  task=segment|pose|classify|inspect  project=runs  name=predict  save=true  show=false
   pose_model=s|m|l|my.onnx  pose_flip=false
   format=openvino  half=true  int8=true  layers=1  queries=100
 
@@ -46,6 +50,17 @@ Examples:
   easydetect benchmark model=pi-kit/ runs=50 threads=4
   easydetect hub     search=plant
   easydetect predict model=hub:taco/ed-s-640 source=0
+
+Defects, from good products only (task=inspect; data= is a folder of good pictures):
+  easydetect train   task=inspect data=good/
+  easydetect predict task=inspect model=runs/inspect/train/best.npz source=0 show=true
+  easydetect val     task=inspect model=runs/inspect/train/best.npz data=check/   (good/, bad/)
+
+Robots:
+  easydetect follow  model=ed-s source=0 target=person show=true
+  easydetect follow  model=best.onnx source=0 target=box height=0.3 stop=0.5 fov=62
+  easydetect ros     model=ed-s image=/camera/image_raw
+  easydetect ros     model=ed-s image=/camera/image_raw follow=person speed=0.2
 
 Classification (task=classify; data= is a folder of class folders):
   easydetect train   task=classify model=ed-s data=photos/ epochs=30
@@ -180,6 +195,14 @@ def main(argv: list[str] | None = None) -> int:
               pose_flip=bool(overrides.get("pose_flip", True)))
         return 0
 
+    if mode == "ros":
+        return _ros(overrides)
+    if mode == "follow":
+        return _follow(overrides)
+
+    if overrides.get("task") == "inspect" or (
+            mode in ("predict", "val") and str(overrides.get("model", "")).endswith(".npz")):
+        return _inspect(mode, overrides)
     if overrides.get("task") == "classify" or str(overrides.get("model", "")).endswith("-cls"):
         return _classify(mode, overrides)
 
@@ -229,6 +252,94 @@ def main(argv: list[str] | None = None) -> int:
 
     path = model.export(**overrides)
     print(path)
+    return 0
+
+
+def _ros(overrides: dict[str, Any]) -> int:
+    """The ROS 2 node (:mod:`easydetect.ros`)."""
+    import inspect
+
+    from .errors import EasyDetectError
+    from .ros import make_node, run
+
+    keys = tuple(inspect.signature(make_node).parameters)
+    unknown = set(overrides) - set(keys)
+    if unknown:
+        print(f"ros takes {', '.join(keys)}, not {', '.join(sorted(unknown))}", file=sys.stderr)
+        return 2
+    if "device" in overrides:
+        overrides["device"] = str(overrides["device"])
+    try:
+        run(**overrides)
+    except EasyDetectError as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    return 0
+
+
+def _follow(overrides: dict[str, Any]) -> int:
+    """Track, and print the move of each frame as a line of JSON."""
+    import json
+
+    from .model import Detector
+    from .robot import Follower, draw_move
+
+    source = _take(overrides, "source")
+    if source is None:
+        print("follow needs source=… (a camera index, a video, a stream)", file=sys.stderr)
+        return 2
+    keys = ("target", "fov", "height", "stop", "center", "speed", "steer", "patience")
+    follow = Follower(**{k: overrides.pop(k) for k in keys if k in overrides})
+    model = Detector(_take(overrides, "model", "ed-s"),
+                     device=str(_take(overrides, "device") or "AUTO"), verbose=False)
+    show = bool(_take(overrides, "show", False))
+    try:
+        for result in model.track(source, stream=True, **overrides):
+            move = follow(result)
+            print(json.dumps(move.summary(), ensure_ascii=False), flush=True)
+            if show:
+                import cv2
+
+                cv2.imshow("easydetect", draw_move(result.orig_img, move))
+                if cv2.waitKey(1) & 0xFF in (ord("q"), 27):     # q or Esc
+                    break
+    except KeyboardInterrupt:
+        pass
+    finally:
+        if show:
+            from .model import _close_windows
+
+            _close_windows()
+    return 0
+
+
+def _inspect(mode: str, overrides: dict[str, Any]) -> int:
+    """The modes for an inspector (``task=inspect``)."""
+    from .inspector import Inspector
+
+    overrides.pop("task", None)
+    model = Inspector(_take(overrides, "model"), device=str(_take(overrides, "device") or "AUTO"),
+                      verbose=bool(_take(overrides, "verbose", True)))
+    if mode not in ("train", "predict", "val"):
+        print(f"task=inspect has train, predict and val, not {mode}", file=sys.stderr)
+        return 2
+    given = _take(overrides, "source" if mode == "predict" else "data")
+    if given is None:
+        print({"train": "train needs data=path/to/good (pictures of good products)",
+               "val": "val needs data=path/to/folder with good/ and bad/ in it",
+               "predict": "predict needs source=… (a picture, folder, glob, video, or 0 for the "
+                          "webcam)"}[mode], file=sys.stderr)
+        return 2
+    if mode == "predict":
+        for r in model.predict(given, stream=True, verbose=False,
+                               show=bool(_take(overrides, "show", False)),
+                               save=bool(_take(overrides, "save", False)),
+                               vid_stride=int(_take(overrides, "vid_stride", 1))):
+            print(f"{r.path or '-'}  {r.verbose()}")
+    elif mode == "train":
+        model.train(given, **overrides)
+    else:
+        model.val(given)
     return 0
 
 

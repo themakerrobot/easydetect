@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "easydetect"
 version = "0.8.10"
-description = "Easy real-time object detection you can ship: real-time DETR detectors (ed-n … ed-x) with PyTorch training, OpenVINO inference on CPU/GPU/NPU, and a browser app to label and train. Apache-2.0 throughout."
+description = "Easy real-time object detection you can ship: real-time DETR detectors (ed-n … ed-x) with PyTorch training, OpenVINO inference on CPU/GPU/NPU, defect inspection from good pictures only, and a ROS 2 node. Apache-2.0 throughout."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
@@ -14,7 +14,8 @@ authors = [{ name = "leeyunjai", email = "leeyunjai1982@gmail.com" }]
 keywords = [
     "object-detection", "easydetect", "detr", "rt-detr", "transformer",
     "openvino", "npu", "pytorch", "computer-vision", "real-time", "edge-ai",
-    "yolo-alternative", "education", "annotation", "labeling", "apache-2.0",
+    "yolo-alternative", "robotics", "physical-ai", "ros2", "anomaly-detection",
+    "defect-detection", "visual-inspection", "education", "annotation", "labeling", "apache-2.0",
 ]
 classifiers = [
     "Development Status :: 4 - Beta",

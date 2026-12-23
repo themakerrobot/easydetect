@@ -403,7 +403,7 @@ def _asset(name: str, filename: str, required: bool = True) -> Path | None:
     url = f"{assets_url()}/{name}/{filename}"
     try:
         # the segmenter and keypoint models go with a detector: one load, counted once
-        return download(url, dest, count=name not in ("mobile_sam", "pose"))
+        return download(url, dest, count=name not in ("mobile_sam", "pose", "inspector"))
     except DownloadError:
         if required:
             raise
@@ -485,6 +485,18 @@ def sam_encoder() -> Path:
     if PACKAGED_SAM_ENCODER.is_file():
         return PACKAGED_SAM_ENCODER
     return _asset("mobile_sam", "encoder.onnx")
+
+
+def patch_network() -> Path:
+    """What :class:`easydetect.Inspector` looks at pictures with (DINOv2 and a
+    ResNet-18, ``inspector/patches.onnx``), fetched once."""
+    try:
+        return _asset("inspector", "patches.onnx")
+    except DownloadError as exc:
+        raise ModelNotFoundError(
+            f"could not fetch the inspector's network ({exc}). It is needed once; without a "
+            f"network, put inspector/patches.onnx in {cache_dir() / 'inspector'} "
+            "(tools/convert_inspector.py builds it)") from exc
 
 
 def download_segmenter() -> tuple[Path, Path]:

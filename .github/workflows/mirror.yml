@@ -19,6 +19,10 @@ on:
         description: "Only (re)build the MobileSAM segmenter (mobile_sam/)"
         type: boolean
         default: false
+      inspector_only:
+        description: "Only (re)build the inspector's network (inspector/)"
+        type: boolean
+        default: false
       pose_run:
         description: "Only upload pose/pose-<size>.onnx from this train-pose run id's pose-run artifact"
         default: ""
@@ -116,11 +120,34 @@ jobs:
           assert sure.sum() >= 10 and diff[sure].max() < 2.0 and np.median(diff[sure]) < 0.5, \
               "the runtimes disagree"
           PY
+      - name: Build the inspector's network
+        if: ${{ inputs.inspector_only }}
+        run: |
+          pip install timm
+          python tools/convert_inspector.py --out mirror
+          cp tools/hub_README.md mirror/README.md && cp tools/hf_config.json mirror/config.json
+      - name: Check the inspector before uploading it
+        if: ${{ inputs.inspector_only }}
+        run: |
+          python - <<'PY'
+          import os, shutil, tempfile
+          import cv2
+          from easydetect import Inspector, downloads
+          os.environ["EASYDETECT_HOME"] = tempfile.mkdtemp()
+          shutil.copytree("mirror/inspector", downloads.cache_dir() / "inspector")
+          folder = "site/samples/inspect"
+          for backend in ("openvino", "onnxruntime"):
+              check = Inspector(backend=backend, verbose=False)
+              check.train(f"{folder}/good*.jpg", imgsz=224, project=tempfile.mkdtemp())
+              found = [r.ok for r in check(f"{folder}/test*.jpg")]
+              print(backend, found)
+              assert found[1:3] == [False, False] and found[0] and found[3], "misjudged"
+          PY
       - name: Build the weights
-        if: ${{ !inputs.readme_only && !inputs.segmenter_only && env.POSE == '' }}
+        if: ${{ !inputs.readme_only && !inputs.segmenter_only && !inputs.inspector_only && env.POSE == '' }}
         run: python tools/build_mirror.py --out mirror --sizes ${{ inputs.sizes }}
       - name: Build the segmenter
-        if: ${{ !inputs.readme_only && env.POSE == '' }}
+        if: ${{ !inputs.readme_only && !inputs.inspector_only && env.POSE == '' }}
         run: |
           pip install timm
           python tools/convert_sam.py --out mirror
@@ -129,7 +156,7 @@ jobs:
         if: ${{ inputs.readme_only }}
         run: mkdir -p mirror && cp tools/hub_README.md mirror/README.md && cp tools/hf_config.json mirror/config.json
       - name: Check the IRs and ONNX files predict before uploading them
-        if: ${{ !inputs.readme_only && env.POSE == '' }}
+        if: ${{ !inputs.readme_only && !inputs.inspector_only && env.POSE == '' }}
         run: |
           python - <<'PY'
           import glob, os, shutil, tempfile, urllib.request
@@ -204,7 +231,7 @@ jobs:
           assert (r.keypoints.conf.max(1) > 0).any()
           PY
       - name: Download one back, the way users will
-        if: ${{ !inputs.readme_only && env.POSE == '' }}
+        if: ${{ !inputs.readme_only && !inputs.inspector_only && env.POSE == '' }}
         run: |
           python - <<'PY'
           import os, tempfile

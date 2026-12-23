@@ -25,6 +25,7 @@ from pathlib import Path
 import numpy as np
 
 from .errors import EasyDetectError, ModelNotFoundError, TorchRequiredError
+from .pictures import PictureModel, PictureResult, _images
 
 #: the side a classifier reads pictures at, unless trained otherwise
 IMGSZ = 224
@@ -32,16 +33,11 @@ IMGSZ = 224
 SIZES = ("s", "m", "l")
 #: the ONNX metadata a classifier carries besides its class names
 ONNX_TASK_KEY, ONNX_IMGSZ_KEY = "easydetect.task", "easydetect.imgsz"
-IMG_EXT = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 #: the share of each class held out to score on when a folder has no val split
 VAL_SHARE = 0.1
 
 
 # ---------------------------------------------------------------- data
-
-
-def _images(folder: Path) -> list[Path]:
-    return sorted(p for p in folder.rglob("*") if p.suffix.lower() in IMG_EXT and p.is_file())
 
 
 def _class_dirs(folder: Path) -> list[Path]:
@@ -105,14 +101,7 @@ def preprocess(img: np.ndarray, imgsz: int) -> np.ndarray:
 # ---------------------------------------------------------------- results
 
 
-def urlparse_path(path: str) -> str:
-    """A picture's file path, or the path part of its web address."""
-    from urllib.parse import urlparse
-
-    return urlparse(path).path if "://" in str(path) else str(path)
-
-
-class ClsResult:
+class ClsResult(PictureResult):
     """One picture's classification: ``probs`` over ``names``."""
 
     def __init__(self, probs: np.ndarray, names: dict[int, str], path: str | None = None,
@@ -161,27 +150,9 @@ class ClsResult:
             top = draw_text(img, f"{item['name']} {item['confidence']:.2f}", 0, top, 0.8 * scale)
         return img
 
-    def save(self, filename: str | Path | None = None) -> Path:
-        """Write the picture with its answer on it; returns the path written
-        (``<picture's name>.jpg`` by default), as a detector's result does."""
-        from .utils.imageio import imwrite
-
-        if filename is None:
-            stem = Path(urlparse_path(self.path)).stem if self.path else ""
-            filename = Path(f"{stem or 'image'}.jpg")
-        filename = Path(filename)
-        filename.parent.mkdir(parents=True, exist_ok=True)
-        imwrite(str(filename), self.plot())
-        return filename
-
-    def show(self, title: str | None = None) -> None:
-        """Open a window with the picture and its answer (until a key press)."""
-        import cv2
-
-        cv2.imshow(title or (Path(urlparse_path(self.path)).name if self.path else "easydetect"),
-                   self.plot())
-        cv2.waitKey(0)
-        cv2.destroyAllWindows()
+    def verbose(self) -> str:
+        """What a frame's log line says."""
+        return f"{self.name} {self.top1conf:.2f}"
 
     def __repr__(self) -> str:
         where = f" {Path(self.path).name}" if self.path else ""
@@ -191,41 +162,7 @@ class ClsResult:
 # ---------------------------------------------------------------- the model
 
 
-def _read_sources(source) -> list[tuple[np.ndarray, str | None]]:
-    """Pictures from a path, a folder, a glob, a picture's web address, an array
-    (BGR) or a list of these."""
-    from .sources import _read_url_image, is_url
-    from .utils.imageio import imread
-
-    items = source if isinstance(source, (list, tuple)) else [source]
-    out = []
-    for item in items:
-        if isinstance(item, np.ndarray):
-            out.append((item, None))
-            continue
-        text = str(item)
-        if is_url(text):
-            out.append((_read_url_image(text), text))
-            continue
-        path = Path(text).expanduser()
-        if path.is_dir():
-            paths = _images(path)
-        elif any(c in text for c in "*?["):
-            import glob
-
-            paths = sorted(Path(p) for p in glob.glob(str(path), recursive=True)
-                           if Path(p).suffix.lower() in IMG_EXT)
-        else:
-            paths = [path]
-        for p in paths:
-            img = imread(p)
-            if img is None:
-                raise FileNotFoundError(f"{p}: not a picture that can be read")
-            out.append((img, str(p)))
-    return out
-
-
-class Classifier:
+class Classifier(PictureModel):
     """A picture classifier. ``model`` is one of:
 
     * ``"ed-s"`` / ``"ed-m"`` / ``"ed-l"``: a starting point for :meth:`train`
@@ -233,6 +170,8 @@ class Classifier:
     * a trained ``.pt`` (PyTorch), ``.onnx`` or OpenVINO ``.xml``;
     * ``"hub:<dataset>/ed-s-224-cls"``: one from easydetect hub.
     """
+
+    kind = "classify"
 
     def __init__(self, model: str | Path = "ed-s", device: str = "AUTO",
                  backend: str | None = None, verbose: bool = True) -> None:
@@ -367,69 +306,11 @@ class Classifier:
         out = self._session.create_infer_request().infer({0: batch})
         return np.asarray(out[self._session.outputs[0]])
 
-    def predict(self, source, batch: int = 16, stream: bool = False, show: bool = False,
-                save: bool = False, project: str = "runs", name: str = "classify",
-                vid_stride: int = 1, verbose: bool | None = None, **_):
-        """Classify a picture, a folder, a glob, a picture's address, a BGR array
-        or a list of these; or a video, a webcam (``0``) or a stream frame by
-        frame. A list of ClsResult, or a generator with ``stream=True`` (for a
-        long video or a live camera). ``show=True`` opens a window (q or Esc
-        stops); ``save=True`` writes the pictures and videos with their
-        answers under ``runs/classify/<name>``, as Detector.predict does."""
-        from .sources import _expand
-
-        moving = not isinstance(source, np.ndarray) and any(
-            kind == "stream" or kind == "video" for kind, _ in _expand(source))
-        if moving or show or save:
-            frames = self._frames(source, show, save, project, name, vid_stride,
-                                  self.verbose if verbose is None else verbose)
-            return frames if stream else list(frames)
-        results = self._pictures(source, batch)
-        return iter(results) if stream else results
-
-    def _pictures(self, source, batch: int) -> list[ClsResult]:
-        pictures = _read_sources(source)
-        results: list[ClsResult] = []
-        for i in range(0, len(pictures), batch):
-            part = pictures[i:i + batch]
-            x = np.stack([preprocess(img, self.imgsz) for img, _ in part])
-            for (img, path), p in zip(part, self._probs(x), strict=True):
-                results.append(ClsResult(p, self.names, path, img))
-        return results
-
-    def _frames(self, source, show: bool, save: bool, project: str, name: str,
-                vid_stride: int, verbose: bool):
-        """One result a frame, as it comes (the webcam's newest frame first)."""
-        import time
-
-        from .model import _close_windows, _display, _OutputWriter, increment_path
-        from .sources import SourceLoader
-
-        loader = SourceLoader(source, vid_stride=vid_stride)
-        save_dir = increment_path(Path(project) / "classify" / name) if save else None
-        writer = _OutputWriter(save_dir) if save_dir else None
-        if save_dir and verbose:
-            print(f"results will be saved to {save_dir}")
-        try:
-            for frame in loader:
-                started = time.perf_counter()
-                probs = self._probs(preprocess(frame.img, self.imgsz)[None])[0]
-                result = ClsResult(probs, self.names, str(frame.path), frame.img)
-                if verbose:
-                    print(f"{frame.prefix()}{self.imgsz}x{self.imgsz} {result.name} "
-                          f"{result.top1conf:.2f}, {(time.perf_counter() - started) * 1e3:.1f}ms")
-                if writer is not None:
-                    writer.write(result, frame)
-                if show and not _display(result, frame):
-                    break                        # the viewer asked to stop
-                yield result
-        finally:
-            if writer is not None:
-                writer.close()
-            if show:
-                _close_windows()
-
-    __call__ = predict
+    def _answers(self, pictures: list[tuple[np.ndarray, str | None]]) -> list[ClsResult]:
+        """One result for each ``(picture, path)``."""
+        probs = self._probs(np.stack([preprocess(img, self.imgsz) for img, _ in pictures]))
+        return [ClsResult(p, self.names, path, img)
+                for (img, path), p in zip(pictures, probs, strict=True)]
 
     # ---- training, scoring, exporting (PyTorch)
 

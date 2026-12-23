@@ -190,11 +190,11 @@ def test_a_picture_by_its_web_address(monkeypatch):
     """A picture's address reads like a file, as Detector takes it."""
     import cv2
 
-    from easydetect import classify, downloads
+    from easydetect import downloads, pictures
 
     ok, buf = cv2.imencode(".png", np.full((32, 32, 3), 200, np.uint8))
     monkeypatch.setattr(downloads, "read_url_bytes", lambda url, timeout=None: buf.tobytes())
-    [(img, name)] = classify._read_sources("https://example.com/cat.png")
+    [(img, name)] = pictures._read_sources("https://example.com/cat.png")
     assert img.shape == (32, 32, 3) and name == "https://example.com/cat.png"
 
 

@@ -3,16 +3,21 @@
 
     easydetect ros model=ed-s image=/camera/image_raw
     easydetect ros model=best.onnx image=/image_raw/compressed follow=person
+    easydetect ros model=best.npz image=/camera/image_raw
 
 Subscribes to ``sensor_msgs/Image`` (or ``CompressedImage`` when the topic ends
 in ``/compressed``) and publishes ``vision_msgs/Detection2DArray`` on
 ``/detections``. With ``follow=<class>`` it also publishes the velocity that
-goes to that object, ``geometry_msgs/Twist`` on ``/cmd_vel``. Pictures need no
-cv_bridge. Run it in a shell where ROS 2 is sourced, with ``ros-<distro>-vision-msgs``
-installed (docs/robots.md has the commands).
+goes to that object, ``geometry_msgs/Twist`` on ``/cmd_vel``. An inspector
+(``.npz``) publishes whether the product is good, ``std_msgs/Bool`` on ``/ok``,
+and where the defects are on ``/detections``. Pictures need
+no cv_bridge. Run it in a shell where ROS 2 is sourced, with
+``ros-<distro>-vision-msgs`` installed (docs/robots.md has the commands).
 """
 
 from __future__ import annotations
+
+from pathlib import Path
 
 import numpy as np
 
@@ -83,27 +88,57 @@ def to_detections(result, header):
     return out
 
 
+def to_defects(result, header):
+    """The ``vision_msgs/Detection2DArray`` of an :class:`InspectResult`: a box of
+    class ``defect`` a region, none for a good product."""
+    from vision_msgs.msg import Detection2D, Detection2DArray, ObjectHypothesisWithPose
+
+    out = Detection2DArray()
+    out.header = header
+    for region in [] if result.moving else result.regions:
+        x1, y1, x2, y2 = region["box"]
+        det = Detection2D()
+        det.header = header
+        det.bbox.center.position.x, det.bbox.center.position.y = (x1 + x2) / 2, (y1 + y2) / 2
+        det.bbox.size_x, det.bbox.size_y = x2 - x1, y2 - y1
+        guess = ObjectHypothesisWithPose()
+        guess.hypothesis.class_id, guess.hypothesis.score = "defect", region["score"]
+        det.results.append(guess)
+        out.detections.append(det)
+    return out
+
+
 def make_node(model="ed-s", image: str = "/camera/image_raw", detections: str = "/detections",
               conf: float = 0.5, device: str = "AUTO", follow=None, cmd_vel: str = "/cmd_vel",
               stamped: bool = False, speed: float = 0.2, steer: float = 0.8, fov: float = 60.0,
               height: float | None = None, stop: float | None = None, plot: str | None = None,
-              timeout: float = 0.5):
+              timeout: float = 0.5, ok: str = "/ok"):
     """The node, for a program that spins its own (see :func:`run` for the settings)."""
     try:
         from geometry_msgs.msg import Twist, TwistStamped
         from rclpy.node import Node
         from rclpy.qos import qos_profile_sensor_data
         from sensor_msgs.msg import CompressedImage, Image
+        from std_msgs.msg import Bool
         from vision_msgs.msg import Detection2DArray
     except ImportError as exc:
         raise EasyDetectError(
             f"ROS 2 is not in this Python ({exc}). Source it first (source "
             "/opt/ros/<distro>/setup.bash) and install vision_msgs "
             "(sudo apt install ros-<distro>-vision-msgs)") from exc
+    from .inspector import Inspector, Steady
     from .model import Detector
     from .robot import Follower, draw_move
 
-    detector = model if hasattr(model, "track") else Detector(model, device=device, verbose=False)
+    if isinstance(model, (str, Path)) and str(model).endswith(".npz"):
+        model = Inspector(model, device=device, verbose=False)
+    inspects = isinstance(model, Inspector)
+    if inspects and follow:
+        raise EasyDetectError("follow needs a detector: an inspector (.npz) says whether a "
+                              "product is good, not what to go to")
+    detector = model if inspects or hasattr(model, "track") else Detector(
+        model, device=device, verbose=False)
+    steady = Steady()
     velocity = TwistStamped if stamped else Twist
 
     class DetectorNode(Node):
@@ -116,6 +151,7 @@ def make_node(model="ed-s", image: str = "/camera/image_raw", detections: str = 
             kind = CompressedImage if image.endswith("/compressed") else Image
             self.pub = self.create_publisher(Detection2DArray, detections, 10)
             self.pub_plot = self.create_publisher(Image, plot, 1) if plot else None
+            self.pub_ok = self.create_publisher(Bool, ok, 10) if inspects else None
             self.pub_vel = self.create_publisher(velocity, cmd_vel, 1) if follow else None
             # the newest picture only: a slow model skips frames, it does not lag
             qos = type(qos_profile_sensor_data)(
@@ -125,6 +161,7 @@ def make_node(model="ed-s", image: str = "/camera/image_raw", detections: str = 
             if follow:
                 self.create_timer(timeout / 2, self.watch)
             self.get_logger().info(f"{image} -> {detections}"
+                                   + (f", {ok}" if inspects else "")
                                    + (f", following on {cmd_vel}" if follow else ""))
 
         def drive(self, forward: float, turn: float) -> None:
@@ -153,9 +190,15 @@ def make_node(model="ed-s", image: str = "/camera/image_raw", detections: str = 
                     self.said = str(exc)
                     self.get_logger().error(self.said)
                 return
-            result = detector.track(img, conf=conf, persist=True)[0]
+            if inspects:
+                result = steady(detector(img)[0])
+                self.pub.publish(to_defects(result, msg.header))
+                if not result.moving:               # nothing is said of one being put down
+                    self.pub_ok.publish(Bool(data=result.ok))
+            else:
+                result = detector.track(img, conf=conf, persist=True)[0]
+                self.pub.publish(to_detections(result, msg.header))
             self.heard = self.get_clock().now().nanoseconds / 1e9
-            self.pub.publish(to_detections(result, msg.header))
             move = None
             if self.follower is not None:
                 move = self.follower(result)
@@ -171,7 +214,10 @@ def make_node(model="ed-s", image: str = "/camera/image_raw", detections: str = 
 def run(**settings) -> None:
     """Start the node and stay in it until Ctrl+C.
 
-    * ``model``, ``conf``, ``device``: the detector (a name, a file, ``hub:…``).
+    * ``model``, ``conf``, ``device``: the detector (a name, a file, ``hub:…``),
+      or an inspector (a ``.npz`` that ``Inspector.train`` wrote): then ``ok`` is
+      the topic that says whether the product is good, true or false, and
+      ``detections`` has a ``defect`` box for each odd place.
     * ``image``: the camera's topic; ``detections``: where the answers go.
     * ``plot``: a topic for the picture with its boxes drawn (none by default).
     * ``follow``: a class to go to, on ``cmd_vel`` (``stamped=True`` for a base

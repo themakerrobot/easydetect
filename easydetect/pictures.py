@@ -102,6 +102,10 @@ class PictureModel:
     def _answers(self, pictures: list[tuple[np.ndarray, str | None]]) -> list:
         raise NotImplementedError
 
+    def _evener(self):
+        """What a video's or camera's results go through, one after another."""
+        return lambda result: result
+
     def predict(self, source, batch: int = 16, stream: bool = False, show: bool = False,
                 save: bool = False, project: str = "runs", name: str | None = None,
                 vid_stride: int = 1, verbose: bool | None = None, **_):
@@ -140,12 +144,15 @@ class PictureModel:
         loader = SourceLoader(source, vid_stride=vid_stride)
         save_dir = increment_path(Path(project) / self.kind / (name or self.kind)) if save else None
         writer = _OutputWriter(save_dir) if save_dir else None
+        even = self._evener()
         if save_dir and verbose:
             print(f"results will be saved to {save_dir}")
         try:
             for frame in loader:
                 started = time.perf_counter()
                 result = self._answers([(frame.img, str(frame.path))])[0]
+                if frame.kind != "image":
+                    result = even(result)
                 if verbose:
                     print(f"{frame.prefix()}{self.imgsz}x{self.imgsz} {result.verbose()}, "
                           f"{(time.perf_counter() - started) * 1e3:.1f}ms")

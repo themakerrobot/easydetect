@@ -59,6 +59,22 @@ on those once there are enough.
 * `imgsz=448` by default. 672 finds smaller defects and takes about three times
   as long; 224 is for a Raspberry Pi or a fast line.
 
+## Live
+
+On a camera or a video a result is the average of the last few looks, one second at
+most, as long as the scene lies still, so a noisy frame does not stop a good product.
+While something moves (a hand putting the next one down) `result.moving` is true and
+the answer is not to be used yet.
+
+```python
+for r in check(0, stream=True):
+    if not r.moving:
+        print(r.ok, r.score)
+```
+
+For frames you bring yourself: `steady = Steady()`, then `steady(check(frame)[0])`.
+In ROS 2 the answer is a topic: [robots.md](robots.md).
+
 ## Stricter, looser
 
 The limit is set from the good pictures: each is scored against the others, and the

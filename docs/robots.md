@@ -72,6 +72,16 @@ With `follow=person` it also goes to that object, at most `speed=0.2` m/s and
 `steer=0.8` rad/s, and stands still when the object is not seen or no picture
 came for `timeout=0.5` seconds. Try it with the wheels off the ground first.
 
+An inspector ([inspect.md](inspect.md)) is a node too: whether the product in
+front of the camera is good comes on `/ok`, for an arm or a pusher to act on.
+
+```bash
+easydetect ros model=runs/inspect/train/best.npz image=/camera/image_raw
+```
+
+`ok=/ok` is a `std_msgs/Bool`, sent once the product lies still, and
+`/detections` has a box of class `defect` at each odd place.
+
 It takes any model `Detector` does (`model=best.onnx`, `model=hub:taco/ed-s-640`),
 needs no cv_bridge, and always looks at the newest picture: a slow model skips
 frames, it does not fall behind. Tested on ROS 2 Jazzy.

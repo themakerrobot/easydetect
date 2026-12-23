@@ -25,6 +25,7 @@ Take the good pictures the way the new ones will be taken, 30 or more.
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 
 import numpy as np
@@ -54,6 +55,11 @@ GOOD = ("good", "ok", "normal", "정상", "양품")
 BAD = ("bad", "ng", "defect", "defects", "anomaly", "불량", "결함")
 #: the parts the good pictures are cut in to set the limit
 FOLDS = 5
+#: live pictures: how many looks at one still scene are averaged, over how many
+#: seconds, and how far two looks (24 x 24 pixels) are apart when it moved
+LOOKS, WITHIN, STIR = 5, 1.0, 0.02
+#: seconds a scene may go on moving before it is judged all the same
+PATIENCE = 1.5
 
 
 def split_folder(root: str | Path) -> tuple[list[Path], list[Path]]:
@@ -80,6 +86,7 @@ class InspectResult(PictureResult):
         self.area = area                            #: the part looked at: x1 y1 x2 y2, pixels
         self.path = path
         self.orig_img = orig_img
+        self.moving = False     #: live only: something is moving, so not to be judged yet
 
     @property
     def score(self) -> float:
@@ -121,7 +128,8 @@ class InspectResult(PictureResult):
 
     def summary(self) -> dict:
         """The answer as plain values, for JSON."""
-        return {"ok": self.ok, "score": round(self.score, 3), "regions": self.regions}
+        return {"ok": self.ok, "score": round(self.score, 3), "regions": self.regions,
+                "moving": self.moving}
 
     def plot(self, heat: bool = True, label: bool = True, **_) -> np.ndarray:
         """The picture with the odd parts tinted and boxed, and OK or NG on it (BGR)."""
@@ -150,11 +158,55 @@ class InspectResult(PictureResult):
         return img
 
     def verbose(self) -> str:
-        return f"{'OK' if self.ok else 'NG'} {self.score:.2f}"
+        return "moving" if self.moving else f"{'OK' if self.ok else 'NG'} {self.score:.2f}"
 
     def __repr__(self) -> str:
         where = f" {Path(self.path).name}" if self.path else ""
         return f"InspectResult({self.verbose()}{where})"
+
+
+class Steady:
+    """Evens out the answers for a live picture::
+
+        steady = Steady()
+        result = steady(inspector(frame)[0])
+
+    While the scene stays as it is, a result is the average of the last few looks
+    (one second at most), so that a noisy frame does not turn a good product into
+    a defect. When the scene changes the looks before it are dropped, and
+    ``result.moving`` is true until it is still again (or it has moved for a
+    second and a half: a camera held by hand). ``Inspector(0, stream=True)``
+    does this by itself."""
+
+    def __init__(self) -> None:
+        self._last: np.ndarray | None = None
+        self._since: float | None = None        # when it began to move
+        self._looks: list[tuple[float, np.ndarray]] = []
+
+    def __call__(self, result: InspectResult) -> InspectResult:
+        now = time.monotonic()
+        x1, y1, x2, y2 = result.area
+        seen = _glimpse(result.orig_img[y1:y2, x1:x2])
+        moved = self._last is not None and float(np.abs(seen - self._last).mean()) > STIR
+        self._last = seen
+        if moved:
+            self._looks = []
+            self._since = now if self._since is None else self._since
+            result.moving = now - self._since < PATIENCE
+        else:
+            self._since = None
+        fresh = [x for x in self._looks if now - x[0] < WITHIN]
+        self._looks = [*fresh[1 - LOOKS:], (now, result.heat)]
+        result.heat = np.mean([heat for _, heat in self._looks], 0)
+        return result
+
+
+def _glimpse(img: np.ndarray) -> np.ndarray:
+    """24 x 24 pixels with the light evened out: enough to see that something moved."""
+    import cv2
+
+    small = cv2.resize(img, (24, 24), interpolation=cv2.INTER_AREA).astype(np.float32)
+    return small / max(float(small.mean()), 1.0)
 
 
 class Inspector(PictureModel):
@@ -365,6 +417,9 @@ class Inspector(PictureModel):
             heat = np.maximum(odd / self.limit, 0).reshape([s // PATCH for s in self.shape])
             out.append(InspectResult(heat, self._pixels(img), path, img))
         return out
+
+    def _evener(self) -> Steady:
+        return Steady()
 
     def val(self, data: str | Path, **_) -> dict:
         """Score on a folder with ``good/`` and ``bad/`` in it (pictures it has

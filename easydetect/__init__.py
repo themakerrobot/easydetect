@@ -28,7 +28,7 @@ __version__ = "0.8.10"
 
 from .classify import Classifier, ClsResult
 from .errors import DownloadError, EasyDetectError, ModelNotFoundError, TorchRequiredError
-from .inspector import Inspector, InspectResult
+from .inspector import Inspector, InspectResult, Steady
 from .metrics import BoxMetrics, DetMetrics
 from .model import Detector
 from .results import Boxes, Results
@@ -40,6 +40,7 @@ __all__ = [
     "ClsResult",
     "Inspector",
     "InspectResult",
+    "Steady",
     "Results",
     "Boxes",
     "Follower",

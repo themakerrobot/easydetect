@@ -15,6 +15,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from tempfile import mkdtemp
 
 import cv2
 import numpy as np
@@ -78,8 +79,43 @@ def check(model: str, compressed: bool) -> None:
     assert code == 0, f"the node ended with {code}"
 
 
+def inspect() -> None:
+    """An inspector's node: true for the product it learnt, false with a spot on it."""
+    from std_msgs.msg import Bool
+
+    from easydetect import Inspector
+
+    good = cv2.resize(cv2.imread(str(ROAD)), (640, 480))
+    bad = good.copy()
+    bad[200:280, 280:380] = (30, 30, 220)
+    model = Inspector(verbose=False).train([good] * 5, imgsz=140, vary=2, project=mkdtemp())
+    node = rclpy.create_node("feed")
+    camera = node.create_publisher(Image, "/cam/image_raw", qos_profile_sensor_data)
+    said, found = [], []
+    node.create_subscription(Bool, "/ok", said.append, 10)
+    node.create_subscription(Detection2DArray, "/detections", found.append, 10)
+    run = subprocess.Popen([sys.executable, "-m", "easydetect.cli", "ros", f"model={model}",
+                            "image=/cam/image_raw"], env=dict(os.environ))
+    try:
+        for img, want in ((good, True), (bad, False)):
+            said.clear()
+            until = time.time() + 90
+            while [m.data for m in said[-5:]] != [want] * 5 and time.time() < until:
+                camera.publish(message(img, False))
+                rclpy.spin_once(node, timeout_sec=0.1)
+            assert [m.data for m in said[-5:]] == [want] * 5, f"/ok is not {want}"
+            print("/ok", want, len(found[-1].detections))
+        assert found[-1].detections[0].results[0].hypothesis.class_id == "defect"
+    finally:
+        run.send_signal(signal.SIGINT)
+        code = run.wait(timeout=20)
+        node.destroy_node()
+    assert code == 0, f"the node ended with {code}"
+
+
 if __name__ == "__main__":
     rclpy.init()
+    inspect()
     for kind in (False, True):
         check(sys.argv[1] if len(sys.argv) > 1 else "ed-n", kind)
     rclpy.shutdown()

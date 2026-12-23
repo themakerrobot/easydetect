@@ -9,7 +9,7 @@ import json
 import numpy as np
 import pytest
 
-from easydetect import Inspector
+from easydetect import Inspector, InspectResult, Steady
 from easydetect.errors import EasyDetectError, ModelNotFoundError
 from easydetect.inspector import auroc, split_folder
 from easydetect.utils.imageio import imwrite
@@ -169,3 +169,56 @@ def test_command_line(folder, tmp_path, monkeypatch, capsys):
     assert "NG" in capsys.readouterr().out
     assert main(["val", "model=runs/inspect/train/best.npz", f"data={folder}"]) == 0
     assert main(["export", "task=inspect"]) == 2
+
+
+class Clock:
+    """time.monotonic, turned by hand."""
+
+    now = 100.0
+
+    def monotonic(self) -> float:
+        return self.now
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    clock = Clock()
+    monkeypatch.setattr("easydetect.inspector.time", clock)
+    return clock
+
+
+def looks(steady, clock, frames, every=0.1):
+    """What ``steady`` makes of (picture, score) pairs, one ``every`` seconds."""
+    out = []
+    for img, score in frames:
+        clock.now += every
+        out.append(steady(InspectResult(np.full((10, 10), score), (0, 0, 420, 280), None, img)))
+    return out
+
+
+def test_one_noisy_frame_does_not_flip_a_still_scene(clock):
+    scores = [0.8, 0.8, 0.8, 1.3, 0.8, 0.8]
+    results = looks(Steady(), clock, [(product(i), s) for i, s in enumerate(scores)])
+    assert all(r.ok and not r.moving for r in results)
+    assert results[3].score == pytest.approx(0.925)
+
+
+def test_a_new_product_is_judged_by_itself_once_still(clock):
+    steady = Steady()
+    looks(steady, clock, [(product(i), 0.5) for i in range(5)])
+    first, second = looks(steady, clock, [(product(i, (200, 100)), 1.4) for i in range(2)])
+    assert first.moving and first.verbose() == "moving"
+    assert not second.moving and not second.ok and second.score == pytest.approx(1.4)
+
+
+def test_a_scene_that_never_rests_is_judged_all_the_same(clock):
+    frames = [(product(0, (20 + 150 * (i % 2), 100)), 1.4) for i in range(20)]
+    moving = [r.moving for r in looks(Steady(), clock, frames)]
+    assert moving[1] and not moving[-1]
+
+
+def test_looks_older_than_a_second_are_forgotten(clock):
+    steady = Steady()
+    looks(steady, clock, [(product(0), 0.4)] * 3)
+    clock.now += 5
+    assert looks(steady, clock, [(product(0), 1.4)])[0].score == pytest.approx(1.4)

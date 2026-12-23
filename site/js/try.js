@@ -20,7 +20,7 @@ const T = {
     conf: "Score threshold", runOn: "Run on", epAuto: "Auto (WebGPU when there is a GPU)", epWasm: "CPU only (WASM)",
     found: "Found", foundHint: "Click a name to hide it or show it again.",
     privacy: "Pictures and videos are processed in this browser only: nothing is uploaded. Models download once and stay in the browser.",
-    save: "Save the result", hello: "Start with one of these pictures", hello2: "Or drop your own picture or video here, or turn on the webcam.", samples: "Sample pictures", tally: "found",
+    save: "Save the result", hello: "Start with one of these pictures", hello2: "Or drop your own picture or video here, or turn on the webcam.", samples: "Sample pictures", lazy: "The model is downloaded when you open a picture", tally: "found",
     sAquarium: "Aquarium", sChess: "Chess", sRoad: "Road", sCat: "Cat", sDrawing: "Drawings",
     detect: "Detection", segment: "Segmentation", pose: "Keypoints", classify: "Classification", px: "px", int8: "8-bit",
     loading: "Downloading", loadingRt: "Starting the runtime", ready: "Ready", noModel: "Pick a model first.",
@@ -43,7 +43,7 @@ const T = {
     conf: "점수 기준", runOn: "실행", epAuto: "자동 (GPU가 있으면 WebGPU)", epWasm: "CPU만 (WASM)",
     found: "찾은 것", foundHint: "이름을 클릭하면 숨기거나 다시 표시합니다.",
     privacy: "사진과 영상은 이 브라우저 안에서만 처리되며, 어디에도 업로드되지 않습니다. 모델은 최초 1회 내려받아 브라우저에 저장됩니다.",
-    save: "결과 저장", hello: "예시 사진으로 시작하십시오", hello2: "직접 찍은 사진이나 영상을 여기에 끌어다 놓거나, 웹캠을 켜도 됩니다.", samples: "예시 사진", tally: "개 찾음",
+    save: "결과 저장", hello: "예시 사진으로 시작하십시오", hello2: "직접 찍은 사진이나 영상을 여기에 끌어다 놓거나, 웹캠을 켜도 됩니다.", samples: "예시 사진", lazy: "사진을 열면 모델을 내려받습니다", tally: "개 찾음",
     sAquarium: "수족관", sChess: "체스", sRoad: "도로", sCat: "고양이", sDrawing: "손그림",
     detect: "감지", segment: "세그멘테이션", pose: "키포인트", classify: "분류", px: "px", int8: "8비트",
     loading: "받는 중", loadingRt: "실행기 준비 중", ready: "준비되었습니다", noModel: "먼저 모델을 선택하십시오.",
@@ -119,7 +119,7 @@ async function loadList() {
   const pick = new URLSearchParams(location.search).get("s");
   try { samples = await (await fetch("samples/samples.json")).json(); } catch { samples = []; }
   const s = samples.find((x) => x.id === pick);
-  if (s) { S.ds = ""; await openSample(s.id); } else { loadHub(); drawSamples(); }
+  if (s) { S.ds = ""; await openSample(s.id); } else { if (want) loadHub(); else { S.waiting = true; $("title").textContent = t("lazy"); } drawSamples(); }
 }
 function prettyName(id, title) {
   if (id.startsWith("rf100-")) {
@@ -214,7 +214,11 @@ async function build(id, make, note) {
   }
 }
 
+/* arriving with nothing chosen downloads nothing: the model comes with the first
+   picture, video, webcam or drawing (tens of MB on somebody's phone) */
+function needModel() { if (S.waiting && S.src === "hub" && !S.model) loadHub(); }
 function loadHub() {
+  S.waiting = false;
   const d = dataset(); const v = variant(); if (!d || !v) return;
   const id = ++S.loadId;
   history.replaceState(null, "", `${location.pathname}#${d.id}/${v.name}${S.int8 ? "-int8" : ""}`);
@@ -350,6 +354,7 @@ function drawFound(all, model) {
 
 /* pictures, videos and the webcam */
 async function openFile(f) {
+  needModel();
   endPad(); stopLive(); S.sample = null; drawSamples();
   if (f.type.startsWith("video/")) { const v = $("vid"); v.srcObject = null; v.src = URL.createObjectURL(f); await v.play(); startLive(v, false); return; }
   const img = new Image(); img.src = URL.createObjectURL(f);
@@ -374,7 +379,7 @@ async function camera() {
     S.camOpening = false; camTicket++; stopLive();
     $("cam").textContent = t("camOn"); $("cam").classList.remove("on"); return;
   }
-  endPad(); stopLive();
+  endPad(); stopLive(); needModel();
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast(t("camNoApi")); return; }
   const ticket = ++camTicket; S.camOpening = true;
   $("cam").textContent = t("camOff"); $("cam").classList.add("on");
@@ -570,6 +575,8 @@ function applyLang() {
   if (S.live && S.live.cam) $("cam").textContent = t("camOff");
   if (S.list.length) drawHub();
   drawMine(); syncDraw(); drawSamples();
+  if (S.waiting) $("title").textContent = t("lazy");
+  if (!$("tally").hidden && S.model?.task !== "classify") $("tallySaid").textContent = t("tally");
 }
 $("lang").addEventListener("click", () => { lang = lang === "ko" ? "en" : "ko"; try { localStorage.setItem("hub.lang", lang); } catch {} applyLang(); });
 $("src").addEventListener("click", (e) => {

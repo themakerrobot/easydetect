@@ -5,6 +5,10 @@
    browser's cache, and everything runs here. */
 
 const ORT = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/";
+/* whether dark letters read better than white ones on a colour (WCAG contrast) */
+const lin = (v) => ((v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+export const darkOn = (r, g, b) => .2126 * lin(r) + .7152 * lin(g) + .0722 * lin(b) > .19;
+
 export const ASSETS = "https://huggingface.co/leeyunjai/easydetect/resolve/main";
 export const ENCODER = `${ASSETS}/mobile_sam/encoder.onnx`;
 export const SAM_DECODER = `${ASSETS}/mobile_sam/decoder.onnx`;
@@ -491,7 +495,7 @@ export function render(c, src, dets, model) {
     if (top === null) top = Math.max(0, Math.min(y1 - th, h - th));
     placed.push([left, top, left + tw, top + th]);
     g.fillStyle = `rgb(${r},${gg},${b})`; g.fillRect(left, top, tw, th);
-    g.fillStyle = (r * 0.299 + gg * 0.587 + b * 0.114) > 150 ? "#111" : "#fff";
+    g.fillStyle = darkOn(r, gg, b) ? "#111" : "#fff";
     g.fillText(label, left + fs * 0.25, top + fs * 0.15);
   }
   if (model.task === "pose") {

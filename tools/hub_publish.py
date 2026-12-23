@@ -584,8 +584,8 @@ def refresh_cls_samples(repo: str, stage: Path, hub_root: str, dry_run: bool) ->
             names, splits = scan_folder(data)
             cls_sample(model, names, splits["val"], out)
         ops.append(CommitOperationAdd(f"{key}/sample.jpg", str(out)))
-        # a classifier alone: its picture is the card's
-        if "detect" not in task_of(index, dataset):
+        # a classifier alone: its picture is the card's (ed-s's, where there are two)
+        if "detect" not in task_of(index, dataset) and m.get("model", "ed-s") == "ed-s":
             ops.append(CommitOperationAdd(f"{dataset}/thumb.jpg", str(out)))
         print(f"{key}: sample drawn again", flush=True)
     if ops and not dry_run:

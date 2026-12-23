@@ -320,8 +320,8 @@ function hay(d) { return [d.id, d.name, d.title, d.category, CAT_KO[d.category] 
 function renderAll() { renderFacts(); renderTasks(); renderChips(); renderGrid(); }
 const shown = () => S.task || "detect";
 function best(d) { return Math.max(0, ...d.variants.filter((v) => v.task === shown() && RANK(v) === 1).map((v) => v.score || 0)); }
-/* the larger model's card, where one was trained (ed-l at 640 px) */
-const large = (d, task = shown()) => d.variants.find((v) => v.task === task && v.imgsz === 640 && RANK(v) === 3);
+/* the larger model, where one was trained (ed-l at 640 px, a classifier's at 224) */
+const large = (d, task = shown()) => d.variants.find((v) => v.task === task && v.imgsz === (task === "classify" ? 224 : 640) && RANK(v) === 3);
 /* the task a card shows: the one picked, else the dataset's detector, else what it has (MNIST: a classifier) */
 const cardTask = (d) => S.task || (d.tasks.includes("detect") ? "detect" : d.tasks[0]);
 function renderTasks() {
@@ -365,8 +365,8 @@ function sc(v, label) {
 }
 function scores(d) {
   const k = cardTask(d);
-  if (k === "classify") return sc(d.of(k, 224), t("mClassify"));
   const big = large(d, k);
+  if (k === "classify") return sc(d.of(k, 224), t("mClassify")) + (big ? sc(big, "ed-l") : "");
   return sc(d.of(k, 320), `320 ${t("px")}`) + sc(d.of(k, 640), `640 ${t("px")}`) + (big ? sc(big, "ed-l 640") : "");
 }
 /* the dataset's picture is its detector's; a mask or keypoint model drew its
@@ -458,7 +458,7 @@ function openDetail(id, size, task) {
   task = task || (S.task && d.tasks.includes(S.task) ? S.task : d.tasks[0]);
   const mine = d.variants.filter((x) => x.task === task);
   const v = (size && mine.find((x) => x.name === size)) || (size && mine.find((x) => x.imgsz === size && RANK(x) === 1))
-    || mine.find((x) => x.imgsz === 640 && RANK(x) === 1) || mine.at(-1);
+    || mine.find((x) => x.imgsz === 640 && RANK(x) === 1) || mine.filter((x) => RANK(x) === 1).at(-1) || mine.at(-1);
   current = { d, v, sizes: {} };
   history.replaceState(null, "", "#" + encodeURIComponent(id));
   drawDetail();

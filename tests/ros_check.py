@@ -72,6 +72,17 @@ def check(model: str, compressed: bool) -> None:
         while time.time() < until:
             rclpy.spin_once(node, timeout_sec=0.1)
         assert moves[-1].linear.x == 0 and moves[-1].angular.z == 0, "it did not stop"
+        until = time.time() + 20                            # ended while it drives
+        while moves[-1].linear.x == 0 and time.time() < until:
+            camera.publish(msg)
+            rclpy.spin_once(node, timeout_sec=0.1)
+        assert moves[-1].linear.x > 0, "it did not go on"
+        run.send_signal(signal.SIGINT)
+        until = time.time() + 2
+        while time.time() < until:
+            camera.publish(msg)
+            rclpy.spin_once(node, timeout_sec=0.05)
+        assert moves[-1].linear.x == 0 and moves[-1].angular.z == 0, "it ended still driving"
     finally:
         run.send_signal(signal.SIGINT)
         code = run.wait(timeout=20)

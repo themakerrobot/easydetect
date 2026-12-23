@@ -224,19 +224,33 @@ def run(**settings) -> None:
       that takes ``TwistStamped``); ``speed`` in m/s and ``steer`` in rad/s are
       the most it asks for; ``fov``, ``height``, ``stop`` as in
       :class:`easydetect.Follower`. It stands still when the object is not
-      seen or no picture came for ``timeout`` seconds."""
+      seen or no picture came for ``timeout`` seconds, and when the node ends."""
+    import signal
+    import threading
+
     try:
         import rclpy
+        from rclpy.executors import SingleThreadedExecutor
+        from rclpy.signals import SignalHandlerOptions
     except ImportError as exc:
         raise EasyDetectError("ROS 2 is not in this Python: source it first "
                               "(source /opt/ros/<distro>/setup.bash)") from exc
-    rclpy.init()
+    # Ctrl+C ends the loop below between two messages. ROS 2's own handler would close
+    # everything at once, before the robot could be told to stand still.
+    ended, before = threading.Event(), {}
+    for name in (signal.SIGINT, signal.SIGTERM):
+        try:
+            before[name] = signal.signal(name, lambda *_: ended.set())
+        except ValueError:                      # not the main thread: whoever started it ends it
+            break
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     node = None
     try:
         node = make_node(**settings)
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
+        executor = SingleThreadedExecutor()
+        executor.add_node(node)
+        while rclpy.ok() and not ended.is_set():
+            executor.spin_once(timeout_sec=0.1)
     finally:
         if node is not None:
             if node.pub_vel is not None and rclpy.ok():
@@ -244,3 +258,5 @@ def run(**settings) -> None:
             node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()
+        for name, handler in before.items():
+            signal.signal(name, handler)

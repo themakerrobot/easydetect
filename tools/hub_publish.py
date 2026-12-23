@@ -281,6 +281,60 @@ def build(weights: Path, data: str, folder: Path, size: int, limit: int | None,
     }
 
 
+def name_tile(tile, text: str) -> None:
+    """``text`` on a plate in the tile's corner, smaller where it would not fit."""
+    import cv2
+
+    from easydetect.plotting import draw_text
+
+    width = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.55, 1)[0][0] + 12
+    draw_text(tile, text, 0, 0, 0.55 * min(1, tile.shape[1] / width))
+
+
+def read_tile(tile, names: list) -> tuple[str, float, tuple[int, int]]:
+    """What is written on a tile in white over a black outline, as the samples were
+    drawn up to 0.8.9: every name and score is drawn the same way and compared.
+    The text, how far it is from the picture (0-1), and the corner it reaches."""
+    import cv2
+    import numpy as np
+
+    h = 34
+    seen = tile[:h].min(axis=2).astype(np.float32) / 255
+
+    def off(text):
+        fill, line = (np.zeros((h, tile.shape[1]), np.uint8) for _ in range(2))
+        cv2.putText(line, text, (6, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.5, 255, 4, cv2.LINE_AA)
+        cv2.putText(fill, text, (6, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.5, 255, 1, cv2.LINE_AA)
+        known = (line > 230) | (fill > 230)
+        ys, xs = np.nonzero((line > 0) | (fill > 0))
+        return float(np.abs(seen - fill / 255.0)[known].mean()), (int(xs.max()), int(ys.max()))
+
+    near = sorted(names, key=lambda n: min(off(f"{n} {d}.")[0] for d in "01"))[:6]
+    tried = sorted((*off(f"{n} {v / 100:.2f}"), f"{n} {v / 100:.2f}")
+                   for n in near for v in range(101))
+    best, corner, text = tried[0]
+    if tried[1][0] == best:                    # the score runs off the tile: not to be guessed
+        text = text.rsplit(" ", 1)[0]
+    return text, best, corner
+
+
+def rename_sample(sheet, names: list, limit: float = 0.12) -> list[str] | None:
+    """The four names of a sample already drawn, written again on plates onto
+    ``sheet`` itself; None, and the sheet as it was, when one cannot be read."""
+    gap = 4
+    cw, ch = (THUMB[0] - gap) // 2, (THUMB[1] - gap) // 2
+    tiles = [sheet[y:y + ch, x:x + cw] for y in (0, ch + gap) for x in (0, cw + gap)]
+    read = [read_tile(t, names) for t in tiles]
+    if max(r[1] for r in read) > limit:
+        return None
+    for tile, (text, _, (right, bottom)) in zip(tiles, read, strict=True):
+        tile[:bottom + 2, :right + 2] = 32
+        fresh = tile.copy()
+        name_tile(fresh, text)
+        tile[:] = fresh
+    return [r[0] for r in read]
+
+
 def cls_sample(model, names: list, val: list, out: Path, tries: int = 300) -> None:
     """Four val pictures in a 2 x 2 grid, each with what ``model`` says of it:
     different classes it gets right first, then more it gets right, then any;
@@ -289,8 +343,6 @@ def cls_sample(model, names: list, val: list, out: Path, tries: int = 300) -> No
 
     import cv2
     import numpy as np
-
-    from easydetect.plotting import draw_text
 
     gap, bg = 4, (40, 40, 40)
     cw, ch = (THUMB[0] - gap) // 2, (THUMB[1] - gap) // 2
@@ -328,7 +380,7 @@ def cls_sample(model, names: list, val: list, out: Path, tries: int = 300) -> No
                          interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_LINEAR)
         y0, x0 = (img.shape[0] - ch) // 2, (img.shape[1] - cw) // 2
         tile = np.ascontiguousarray(img[y0:y0 + ch, x0:x0 + cw])
-        draw_text(tile, f"{r.name} {r.top1conf:.2f}", 0, 0, 0.55)
+        name_tile(tile, f"{r.name} {r.top1conf:.2f}")
         y, x = (i // 2) * (ch + gap), (i % 2) * (cw + gap)
         sheet[y:y + ch, x:x + cw] = tile
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -500,7 +552,9 @@ def refresh_cls_samples(repo: str, stage: Path, hub_root: str, dry_run: bool) ->
     """Every classifier's sample.jpg drawn again by cls_sample() from its val
     pictures (``<hub_root>/<dataset>-cls``, or ``<hub_root>/<dataset>/cls`` for a
     classification set), with the model on the hub, and the dataset's thumb.jpg
-    with it where the classifier is all the dataset has; one commit."""
+    with it where the classifier is all the dataset has; one commit. Where the
+    pictures are gone, the sample on the hub gets its names written again."""
+    import cv2
     from huggingface_hub import CommitOperationAdd, HfApi, hf_hub_download
 
     from easydetect import Classifier, downloads
@@ -508,22 +562,27 @@ def refresh_cls_samples(repo: str, stage: Path, hub_root: str, dry_run: bool) ->
 
     index = json.loads(Path(hf_hub_download(repo, "index.json", force_download=True)).read_text())
     root = Path(hub_root).expanduser()
-    ops = []
+    ops, unread = [], []
     for key, m in sorted(index.items()):
         if m.get("task") != "classify":
             continue
         dataset = key.split("/", 1)[0]
+        out = stage / key / "sample.jpg"
         data = next((d for d in (root / f"{dataset}-cls", root / dataset / "cls")
                      if (d / ".ready").exists()), None)
         if data is None:
-            print(f"{key}: no val pictures under {root}; kept as it is", flush=True)
-            continue
-        # on the CPU: a few dozen pictures, and no PyTorch here to bring cuDNN along
-        model = Classifier(downloads.download_hub(f"hub:{key}"), backend="onnxruntime",
-                           device="CPU", verbose=False)
-        names, splits = scan_folder(data)
-        out = stage / key / "sample.jpg"
-        cls_sample(model, names, splits["val"], out)
+            sheet = cv2.imread(hf_hub_download(repo, f"{key}/sample.jpg", force_download=True))
+            if rename_sample(sheet, [str(n) for n in m["classes"].values()]) is None:
+                unread.append(key)
+                continue
+            out.parent.mkdir(parents=True, exist_ok=True)
+            cv2.imwrite(str(out), sheet, [cv2.IMWRITE_JPEG_QUALITY, 90])
+        else:
+            # on the CPU: a few dozen pictures, and no PyTorch here to bring cuDNN along
+            model = Classifier(downloads.download_hub(f"hub:{key}"), backend="onnxruntime",
+                               device="CPU", verbose=False)
+            names, splits = scan_folder(data)
+            cls_sample(model, names, splits["val"], out)
         ops.append(CommitOperationAdd(f"{key}/sample.jpg", str(out)))
         # a classifier alone: its picture is the card's
         if "detect" not in task_of(index, dataset):
@@ -531,7 +590,10 @@ def refresh_cls_samples(repo: str, stage: Path, hub_root: str, dry_run: bool) ->
         print(f"{key}: sample drawn again", flush=True)
     if ops and not dry_run:
         HfApi().create_commit(repo, ops, commit_message=f"{len(ops)} classifier samples, 2 x 2")
-    print(f"{len(ops)} samples" + (" (dry run)" if dry_run else ""))
+    print(f"{len(ops)} pictures" + (" (dry run)" if dry_run else ""))
+    if unread:
+        print(f"{len(unread)} left as they are: on plates already, or drawn by another OpenCV "
+              f"than {cv2.__version__}: {', '.join(unread)}")
     return 0
 
 

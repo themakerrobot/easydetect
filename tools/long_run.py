@@ -331,8 +331,13 @@ HUB_L = ["coco", "construction-ppe", "taco", "pped", "gwhd", "loco", "boxes-on-b
          "noaa-psnf", "armbench", "publaynet", "island-conservation", "caltech-camera-traps",
          "fathomnet", "doclaynet",
          # Quick, Draw!'s 345 things, many alike: where ed-s stops at 0.81
-         "quickdraw-det"]
-HUB_LARGE = [(f"hubl-{_k}-640", ["hub", _k, "640", "l"], [f"hub-{_k}-640"]) for _k in HUB_L]
+         "quickdraw-det",
+         # fire, smoke, falls; text in a picture; and the two with the most pictures
+         "d-fire", "pyro-sdis", "caucafall", "coco-text", "textocr", "openimages", "izembek"]
+#: (published only above the ed-s on the hub, so ed-s's own step is not needed here)
+HUB_LARGE = [(f"hubl-{_k}-640", ["hub", _k, "640", "l"],
+              {"openimages": ["oi-data"], "coco": ["coco-data"], "coco-text": ["coco-data"],
+               "quickdraw-det": ["hub-quickdraw-det-data"]}.get(_k, [])) for _k in HUB_L]
 
 
 def _after_needs(steps: list, extra: list) -> list:
@@ -885,9 +890,13 @@ def step_hub(root: Path, args, key: str, size: str, variant: str = "s") -> None:
     train, scored = _hub_data(args, key)
     best = root / "oi" / "ed-sq-320-oi" / "weights" / "best.pt"
     if (key, size) != ("openimages", 320) or not best.exists():
-        epochs, patience = _hub_schedule(key, train)
         project, name = root / "hub", f"{key}-{variant}{size}"
         run = project / name
+        best = run / "weights" / "best.pt"
+    if (key, size) != ("openimages", 320) and (run / "finished").exists() and best.exists():
+        print(f"{name}: trained already; only its publishing is left", flush=True)
+    elif (key, size) != ("openimages", 320) or not best.exists():
+        epochs, patience = _hub_schedule(key, train)
         resume = (run / "weights" / "last.pt").exists()
         if run.exists() and not resume:
             shutil.rmtree(run)
@@ -913,6 +922,7 @@ def step_hub(root: Path, args, key: str, size: str, variant: str = "s") -> None:
                 data=str(train), epochs=more, imgsz=size, batch=batch,
                 workers=args.workers, project=str(project), name=name, resume=True,
                 patience=patience, queries=queries))
+        (run / "finished").touch()          # a publishing that fails is tried again by itself
     _run([PY, "-u", str(HERE / "hub_publish.py"), "--weights", str(best), "--data", str(train),
           "--dataset", key, "--size", str(size), "--stage", str(root / "hub-stage"),
           *(["--score-data", str(scored)] if scored else []),
@@ -1043,8 +1053,19 @@ def step_hub_pose_train(root: Path, args, key: str) -> None:
 
 
 def step_oi_data(root: Path, args) -> None:
-    """Open Images' boxes and pictures, as tools/openimages2yolo.py makes them."""
-    _run([PY, "-u", str(HERE / "openimages2yolo.py"), "--out", args.openimages])
+    """Open Images' boxes and pictures, as tools/openimages2yolo.py makes them;
+    one at a time, so the step waits for a download started beside the training."""
+    out = Path(args.openimages).expanduser()
+    out.mkdir(parents=True, exist_ok=True)
+    with open(out / ".lock", "w") as lock:
+        while True:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                print(f"{time.strftime('%m-%d %H:%M')} still downloading", flush=True)
+                time.sleep(600)
+        _run([PY, "-u", str(HERE / "openimages2yolo.py"), "--out", args.openimages])
 
 
 def step_oi_train(root: Path, args, v: str) -> None:
@@ -1371,6 +1392,8 @@ def main():
         return any(name == o or (o.endswith("*") and name.startswith(o[:-1])) for o in only)
 
     steps = ([s for s in known_steps() if wanted(s[0], args.only)] if args.only else plan())
+    if args.only:                                # in the order they are named
+        steps.sort(key=lambda s: next(i for i, o in enumerate(args.only) if wanted(s[0], [o])))
     unknown = sorted(o for o in args.only or ()
                      if not any(wanted(s[0], [o]) for s in known_steps()))
     if unknown:

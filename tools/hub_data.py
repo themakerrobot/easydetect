@@ -133,7 +133,9 @@ URLS = {
     "textocr-images": "https://dl.fbaipublicfiles.com/textvqa/images/train_val_images.zip",
     "pyro-sdis": "https://huggingface.co/datasets/pyronear/pyro-sdis/resolve/main/data/",
     # D-Fire's share is a OneDrive page: saved by hand into the dataset's folder
-    "d-fire": "https://1drv.ms/u/c/c0bd25b6b048b01d/EbLgD7bES4FDvUN37Grxn8QBF5gIBBc7YV2qklF08GCiBw",
+    # D-Fire's own pictures and boxes; its page is a OneDrive link a program cannot follow
+    "d-fire": "https://huggingface.co/datasets/Stevebirth/fire-ulm-dfire/resolve/"
+              "8fcc3059be094ea7d298e13b8daaf8e623f53ba7/dfire_yolo_20261016.zip",
 }
 
 
@@ -869,6 +871,8 @@ def coco_text(folder: Path, coco: Path) -> Path:
                 for r in [box(0, a["bbox"][0], a["bbox"][1], a["bbox"][0] + a["bbox"][2],
                               a["bbox"][1] + a["bbox"][3], w, h)] if r]
         lay.add("val" if im["set"] == "val" else "train", path, rows)
+    if not any((folder / "labels" / "train").glob("*.txt")):
+        raise FileNotFoundError(f"coco-text: COCO's pictures are not in {coco} yet (coco-data)")
     return lay.finish(["text"])
 
 
@@ -1740,18 +1744,17 @@ def caucafall(folder: Path) -> Path:
 
 
 def d_fire(folder: Path) -> Path:
-    """Fire and smoke (D-Fire, GAIA, CC0 1.0): the zip saved by hand from its
-    OneDrive page into ``folder``. The pictures it took from other public
-    datasets (named PublicDataset...) stay under their providers' terms, so
-    they are left out. Its own train / test folders where it has them, else a
-    tenth for val. Which class number is fire is read from the boxes: fire
+    """Fire and smoke (D-Fire, GAIA, CC0 1.0): downloaded, or a zip saved by hand
+    into ``folder``. The pictures it took from other public datasets (named
+    PublicDataset...) stay under their providers' terms, so they are left out.
+    Its own test folder is val, and a val one it also has joins the training;
+    without folders, a tenth. Which class number is fire is read from the boxes: fire
     has more (14,692 against 11,865 smoke, as its README counts)."""
     zips = sorted(folder.glob("*.zip"))
     src = folder / "src"
     if not (src / ".unpacked").exists():
         if not zips:
-            raise SystemExit(f"d-fire: save the dataset's zip from {URLS['d-fire']} "
-                             f"into {folder} first")
+            zips = [_fetch(URLS["d-fire"], folder / "d-fire.zip")]
         tmp = folder / "src.tmp"
         shutil.rmtree(tmp, ignore_errors=True)
         tmp.mkdir(parents=True)
@@ -1768,9 +1771,15 @@ def d_fire(folder: Path) -> Path:
     names = ["smoke", "fire"] if count[1] >= count[0] else ["fire", "smoke"]
     print(f"d-fire: boxes by class {dict(count)} -> {names}", flush=True)
 
+    def parts(label: Path) -> set[str]:
+        return {p.lower() for p in label.relative_to(src).parts}
+
+    held_out = {"test"} if any("test" in parts(x) for x in labels) else {"val", "valid"}
+
     def side(label: Path) -> str | None:
-        parts = {p.lower() for p in label.parts}
-        return "val" if parts & {"test", "val", "valid"} else "train" if "train" in parts else None
+        where = parts(label)
+        return "val" if where & held_out else \
+            "train" if where & {"train", "val", "valid"} else None
 
     held = None if any(side(x) for x in labels) else _split([x.stem for x in labels])
     lay = Layout(folder)

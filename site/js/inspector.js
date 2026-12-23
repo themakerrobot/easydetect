@@ -7,6 +7,21 @@ import { runtime, fetchModel, ASSETS } from "./engine.js";
 
 export const NETWORK = `${ASSETS}/inspector/patches.onnx`;
 const PATCH = 14, DIM = 384, FOLDS = 5, BANK = 8000, ODDEST = .003, UNDER = .95;
+/* few good pictures, or all alike (a webcam's): each is also seen moved, turned and
+   relit a little, until there are about 48 (24 without a GPU, which is slow here). As easydetect/inspector.py */
+const SHIFT = .08, TURN = 10, ZOOM = .05, LIGHT = .12;
+/** A picture as if the product in ``area`` (shares of it) lay a little elsewhere
+    under slightly other light: moved by a share of the area, not of the picture. */
+export function moved(src, [x1, y1, x2, y2] = [0, 0, 1, 1]) {
+  const w = src.width, h = src.height, u = () => Math.random() * 2 - 1, c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d"), z = 1 + u() * ZOOM; g.filter = `brightness(${1 + u() * LIGHT})`;
+  const cx = (x1 + x2) / 2 * w, cy = (y1 + y2) / 2 * h; g.translate(cx + u() * SHIFT * (x2 - x1) * w, cy + u() * SHIFT * (y2 - y1) * h); g.rotate(u() * TURN * Math.PI / 180); g.scale(z, z); g.translate(-cx, -cy);
+  for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) {          // the edges mirrored, not black
+    g.save(); g.translate(i ? (i > 0 ? 2 * w : 0) : 0, j ? (j > 0 ? 2 * h : 0) : 0); g.scale(i ? -1 : 1, j ? -1 : 1); g.drawImage(src, 0, 0); g.restore();
+  }
+  return c;
+}
+
 /* the closest of a memory's columns to each row of q, as two small ONNX files:
    the most alike (MatMul, ReduceMax), and the nearest in a straight line */
 const ALIKE = "CAg6hwEKEQoBcQoBbRIBcyIGTWF0TXVsCi8KAXMSAXkiCVJlZHVjZU1heCoLCgRheGVzQAGgAQcqDwoIa2VlcGRpbXMYAKABAhIBY1oVCgFxEhAKDggBEgoKAxIBbgoDCIADWhUKAW0SEAoOCAESCgoDCIADCgMSAWtiEAoBeRILCgkIARIFCgMSAW5CBAoAEA0=";
@@ -27,9 +42,12 @@ export class Inspector {
     me.net = await open(bytes);
     const small = (s) => open(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)));
     me.alike = await small(ALIKE); me.nearest = await small(NEAREST);
-    me.side = gpu ? 448 : 224;
+    me.side = gpu ? 448 : 280; me.views = gpu ? 48 : 24;
     return me;
   }
+
+  /** How many moved copies of each of ``n`` pictures to learn from besides. */
+  copiesFor(n) { return Math.max(Math.round(this.views / n) - 1, 0); }
 
   /** The shape pictures like ``src`` are seen at: their own, with ``side``'s pixels. */
   shapeFor(src) {
@@ -57,8 +75,8 @@ export class Inspector {
   }
 
   /** Learn from the patches of good pictures; the limit is what they differ by. */
-  async learn(all, onProgress = () => {}) {
-    const each = all[0][0].length / DIM, keep = Math.min(each, Math.floor(BANK / all.length)), folds = Math.min(FOLDS, all.length);
+  async learn(all, given, onProgress = () => {}) {     // view i is of picture i % given
+    const each = all[0][0].length / DIM, keep = Math.min(each, Math.floor(BANK / all.length)), folds = Math.min(FOLDS, given), fold = (i) => i % given % folds;
     const picks = all.map(() => {                      // as many patches from every picture
       const order = Array.from({ length: each }, (_, i) => i);
       for (let i = 0; i < keep; i++) { const j = i + Math.floor(Math.random() * (each - i)); [order[i], order[j]] = [order[j], order[i]]; }
@@ -67,8 +85,8 @@ export class Inspector {
     const kept = [0, 1].map((k) => all.map((p, a) => picks[a].map((i) => p[k].subarray(i * DIM, (i + 1) * DIM))));
     const apart = [[], []]; let done = 0;              // each good picture against the others
     for (let f = 0; f < folds; f++) for (const k of [0, 1]) {
-      const others = remember(kept[k].filter((_, i) => i % folds !== f).flat());
-      for (let i = f; i < all.length; i += folds) { apart[k][i] = await this.distance(all[i][k], others, k); onProgress(++done, 2 * all.length); }
+      const others = remember(kept[k].filter((_, i) => fold(i) !== f).flat());
+      for (let i = 0; i < all.length; i++) if (fold(i) === f) { apart[k][i] = await this.distance(all[i][k], others, k); onProgress(++done, 2 * all.length); }
     }
     this.norms = apart.map((d) => spread(d.flatMap((v) => Array.from(v))));
     const ranked = all.map((_, i) => score(this.odd([apart[0][i], apart[1][i]]))).sort((a, b) => a - b);

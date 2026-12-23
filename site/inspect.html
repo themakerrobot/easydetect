@@ -31,6 +31,7 @@
 <div class="page tryp insp">
   <main class="pan stage" id="stage">
     <div class="verdict" id="verdict" hidden><b></b><span class="num"></span></div>
+    <div class="tip" id="tip" hidden><span id="tipSaid"></span><button type="button" class="db" id="redo"></button></div>
     <div class="prg" id="prg" role="status" hidden><div class="lb"><span id="prgName"></span><span id="prgN" class="num"></span></div><div class="track"><div class="fill" id="prgFill"></div></div></div>
     <div class="pb view" id="view">
       <canvas id="out" hidden></canvas>
@@ -45,7 +46,7 @@
       <p class="hint" data-t="s1Hint"></p>
       <div class="row inrow"><label class="db" for="good" data-t="goodPick"></label><input type="file" id="good" accept="image/*" multiple hidden>
         <button type="button" class="db" id="cam" data-t="camOn"></button></div>
-      <button type="button" class="db go wide-db" id="shoot" hidden data-t="shoot"></button>
+      <div id="shots" hidden><button type="button" class="db go wide-db" id="shoot" data-t="shoot"></button><button type="button" class="db wide-db" id="auto"></button><p class="hint" data-t="shotHint"></p></div>
       <div class="goods" id="goods"></div>
     </section>
     <section>

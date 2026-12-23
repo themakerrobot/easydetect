@@ -13,6 +13,10 @@
 .insp .drop .db.go{background:var(--light);border-color:var(--light);color:#06222E;font-weight:800}
 .wide-db{width:100%;justify-content:center;margin-top:10px;padding:12px}
 .goods{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-top:10px}
+.goods{max-height:172px;overflow:auto}
+.goods button{position:relative;padding:0;border:0;background:none;cursor:pointer}
+.goods button::after{content:"×";position:absolute;right:3px;top:3px;width:18px;height:18px;border-radius:50%;background:rgba(0,0,0,.66);color:#fff;font-size:12px;line-height:18px;opacity:0}
+.goods button:hover::after,.goods button:focus-visible::after{opacity:1}
 .goods img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:7px;display:block}
 .tests{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:10px 0 14px}
 .tests button{position:relative;padding:0;border:3px solid var(--line);border-radius:10px;overflow:hidden;cursor:pointer;background:var(--panel2);aspect-ratio:1;font:inherit}
@@ -26,3 +30,10 @@
 .insp-more .code pre{background:var(--room);border-color:var(--room);color:#DCEAF1;padding:20px 22px;border-radius:14px;font-size:14px;margin-top:18px}
 .insp-more .c{color:#86A0AE}.insp-more .s{color:#8FE3A8}.insp-more .k{color:var(--light)}
 @media (max-width:900px){.insp{grid-template-columns:minmax(0,1fr)}.insp .view{min-height:340px}}
+.snap #out{animation:snap .3s}
+@keyframes snap{from{filter:brightness(2.2)}}
+@media (prefers-reduced-motion:reduce){.snap #out{animation:none}}
+.tip{display:flex;align-items:center;gap:14px;padding:12px 20px;font-size:15px;font-weight:600;color:var(--ink)}
+.tip .db{margin-left:auto;flex:none}
+.insp .tip:not([hidden]) ~ .view{border-radius:0 0 17px 17px}
+.insp #out{touch-action:none}

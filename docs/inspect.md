@@ -4,7 +4,7 @@ Defects are rare, and pictures of them rarer. `Inspector` learns from pictures o
 good products alone, with no labels, no PyTorch and no GPU, and marks what looks
 unlike them.
 
-From easydetect 0.8.11. Until it is on PyPI: `pip install "git+https://github.com/themakerrobot/easydetect"`.
+From easydetect 0.8.11 (`pip install -U easydetect`).
 
 ```python
 from easydetect import Inspector

@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.8.11
+
+- `Inspector`: defects from pictures of good products only, with no labels, no PyTorch
+  and no GPU. `Inspector().train("good/")` takes a minute or so; a result says `ok`,
+  `score` (over 1 is a defect) and `regions`. Few pictures are also learnt moved, turned
+  and relit a little, `area=` looks at a part only, and `val()` scores a folder with
+  `good/` and `bad/`. On the command line: `task=inspect`. See docs/inspect.md.
+- On a webcam, a stream or a video an inspector's answers are averaged while the scene
+  lies still, and `result.moving` is true while it does not (`Steady` does the same for
+  frames of your own).
+- `Follower`: from a tracked object to a robot's move (`turn`, `forward`, `distance`).
+  `easydetect follow` prints it a line a frame. See docs/robots.md.
+- `easydetect ros`: a ROS 2 node. Detections as `vision_msgs`, the velocity that goes to
+  an object with `follow=`, and with an inspector `/ok`, whether the product is good. It
+  tells the robot to stand still when pictures stop and before it ends.
+- Names in Hangul on a drawn picture look the same whatever the OpenCV (Pretendard).
+- A picture in a folder or a glob that cannot be read is left out, with a line about it;
+  one asked for by name is still an error.
+- The command line says a mistake (no such file, a wrong value) in one line;
+  `EASYDETECT_DEBUG=1` shows the traceback. `project=` and `name=` also hold for
+  `task=classify`.
+- `Classifier` takes a PIL image, as `Detector` does.
+
 ## 0.8.10
 
 - A classifier's result drawn on its picture (`plot()`, `save()`, `show()`): the names sit

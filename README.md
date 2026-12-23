@@ -75,9 +75,6 @@ model.export(int8=True, data="photos/")     # best-int8.onnx for a Pi or a robot
 
 ## Inspect
 
-Inspecting and the robot commands below come with 0.8.11. Until it is on PyPI:
-`pip install "git+https://github.com/themakerrobot/easydetect"`.
-
 ```python
 from easydetect import Inspector
 

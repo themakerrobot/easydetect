@@ -4,16 +4,21 @@
    what each 14 x 14 patch looks like, the good pictures' patches are kept, and a
    new patch unlike all of them is odd. Pictures never leave the page. */
 import { runtime, fetchModel, ASSETS } from "./engine.js";
+import { read, write } from "./npz.js";
 
 export const NETWORK = `${ASSETS}/inspector/patches.onnx`;
 const PATCH = 14, DIM = 384, FOLDS = 5, BANK = 8000, ODDEST = .003, UNDER = .95, UNDER_FEW = .9, ROOM = .85;
 /* few good pictures, or all alike (a webcam's): each is also seen moved, turned and
    relit a little, until there are about 48 (24 without a GPU, which is slow here). As easydetect/inspector.py */
 const SHIFT = .08, TURN = 10, ZOOM = .05, LIGHT = .12;
+/* chance that is the same every time, so the same pictures are learnt the same way */
+let seed = 0;
+function chance() { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+export const sameChance = () => { seed = 0; };
 /** A picture as if the product in ``area`` (shares of it) lay a little elsewhere
     under slightly other light: moved by a share of the area, not of the picture. */
 export function moved(src, [x1, y1, x2, y2] = [0, 0, 1, 1]) {
-  const w = src.width, h = src.height, u = () => Math.random() * 2 - 1, c = document.createElement("canvas"); c.width = w; c.height = h;
+  const w = src.width, h = src.height, u = () => chance() * 2 - 1, c = document.createElement("canvas"); c.width = w; c.height = h;
   const g = c.getContext("2d"), z = 1 + u() * ZOOM, light = u() * LIGHT;
   const cx = (x1 + x2) / 2 * w, cy = (y1 + y2) / 2 * h; g.translate(cx + u() * SHIFT * (x2 - x1) * w, cy + u() * SHIFT * (y2 - y1) * h); g.rotate(u() * TURN * Math.PI / 180); g.scale(z, z); g.translate(-cx, -cy);
   for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) {          // the edges mirrored, not black
@@ -116,7 +121,7 @@ export class Inspector {
     const each = all[0][0].length / DIM, keep = Math.min(each, Math.floor(BANK / all.length)), folds = Math.min(FOLDS, given), fold = (i) => i % given % folds;
     const picks = all.map(() => {                      // as many patches from every picture
       const order = Array.from({ length: each }, (_, i) => i);
-      for (let i = 0; i < keep; i++) { const j = i + Math.floor(Math.random() * (each - i)); [order[i], order[j]] = [order[j], order[i]]; }
+      for (let i = 0; i < keep; i++) { const j = i + Math.floor(chance() * (each - i)); [order[i], order[j]] = [order[j], order[i]]; }
       return order.slice(0, keep);
     });
     const kept = [0, 1].map((k) => all.map((p, a) => picks[a].map((i) => p[k].subarray(i * DIM, (i + 1) * DIM))));
@@ -129,7 +134,21 @@ export class Inspector {
     // few pictures: most of the pictures themselves, with room for one moved a little (as inspector.py)
     const seen = all.map((_, i) => score(this.odd([apart[0][i], apart[1][i]])));
     this.limit = Math.max(all.length > given ? Math.max(quantile(seen.slice(0, given), UNDER_FEW), quantile(seen, ROOM)) : quantile(seen, UNDER), 1e-6);
-    this.banks = kept.map((v) => remember(v.flat()));
+    this.banks = kept.map((v) => remember(v.flat())); this.pictures = given; this.scores = seen;
+  }
+
+  /** What it learnt as a file, the same as Python's Inspector.save; ``strict`` over 1 is stricter. */
+  file(area, strict = 1) {
+    const rows = ({ turned, square: { length: k } }) => { const out = new Float32Array(turned.length); for (let i = 0; i < DIM; i++) for (let j = 0; j < k; j++) out[j * DIM + i] = turned[i * k + j]; return out; };
+    const info = { kind: "inspect", imgsz: this.side, shape: [this.rows * PATCH, this.cols * PATCH], limit: this.limit / strict, norms: this.norms, good: this.scores.map((v) => Math.round(v * 1000) / 1000).sort((a, b) => a - b),
+      area: area && area.some((v, i) => v !== (i > 1 ? 1 : 0)) ? area : null, pictures: this.pictures, copies: Math.round(this.scores.length / this.pictures) - 1, network: "inspector/patches" };
+    return write({ info, what: rows(this.banks[0]), texture: rows(this.banks[1]) });
+  }
+  /** Take up a file that file() or Python wrote; answers its ``{area, pictures}``. */
+  async open(file) {
+    const { info, what, texture } = await read(file), split = (a) => Array.from({ length: a.length / DIM }, (_, i) => a.subarray(i * DIM, (i + 1) * DIM));
+    [this.rows, this.cols] = info.shape.map((v) => v / PATCH); this.limit = info.limit; this.norms = info.norms; this.pictures = info.pictures; this.scores = info.good;
+    this.banks = [what, texture].map((a) => remember(split(a))); return { area: info.area, pictures: info.pictures };
   }
   odd([a, b]) { const [[ma, sa], [mb, sb]] = this.norms; return a.map((v, i) => (v - ma) / sa + (b[i] - mb) / sb); }
 

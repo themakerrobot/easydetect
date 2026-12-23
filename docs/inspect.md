@@ -28,7 +28,8 @@ easydetect val     task=inspect model=runs/inspect/train/best.npz data=check/
 
 No code: [easydetect lab](https://github.com/themakerrobot/easydetect-lab) has a
 page for it, and so has the [hub](https://themakerrobot.github.io/easydetect/inspect.html),
-in the browser.
+in the browser. What is learnt in either is saved as the same `.npz`, for `Inspector`
+or the ROS 2 node to run.
 
 ## Which one do I need?
 

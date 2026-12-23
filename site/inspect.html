@@ -64,6 +64,12 @@
       <div class="goods" id="goods"></div>
       <p class="hint" id="learnt"></p>
     </section>
+    <section>
+      <div class="pb-label" data-t="keep"></div>
+      <div class="row inrow"><button type="button" class="db" id="save" data-t="save" disabled></button>
+        <label class="db" for="open" data-t="openFile"></label><input type="file" id="open" accept=".npz" hidden></div>
+      <p class="hint" data-t="keepHint"></p>
+    </section>
     <section id="testBox" hidden>
       <div class="pb-label" data-t="s3"></div>
       <div class="tests" id="tests"></div>
@@ -79,7 +85,9 @@
 check = Inspector()
 check.train(<span class="s">"good/"</span>)                     <span class="c" data-t="c1"></span>
 for r in check(0, stream=True):          <span class="c" data-t="c2"></span>
-    print(r.ok, r.score, r.regions)</pre></div>
+    print(r.ok, r.score, r.regions)
+
+Inspector(<span class="s">"inspect.npz"</span>)(0, show=True)     <span class="c" data-t="c3"></span></pre></div>
   <p class="hint" id="credit"></p>
 </section>
 

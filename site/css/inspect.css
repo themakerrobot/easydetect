@@ -20,6 +20,7 @@
 .goods button{position:relative;padding:0;border:0;background:none;cursor:pointer}
 .goods button::after{content:"×";position:absolute;right:3px;top:3px;width:18px;height:18px;border-radius:50%;background:rgba(0,0,0,.66);color:#fff;font-size:12px;line-height:18px;opacity:0}
 .goods button:hover::after,.goods button:focus-visible::after{opacity:1}
+@media (hover:none){.goods button::after{opacity:1}}
 .goods img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:7px;display:block}
 .tests{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:10px 0 14px}
 .tests button{position:relative;padding:0;border:3px solid var(--line);border-radius:10px;overflow:hidden;cursor:pointer;background:var(--panel2);aspect-ratio:1;font:inherit}
@@ -31,7 +32,7 @@
 .insp #strict{width:100%}
 .insp-more{padding-top:44px;padding-bottom:72px}
 .insp-more .code pre{background:var(--room);border-color:var(--room);color:#DCEAF1;padding:20px 22px;border-radius:14px;font-size:14px;margin-top:18px}
-.insp-more .c{color:#86A0AE}.insp-more .s{color:#8FE3A8}.insp-more .k{color:var(--light)}
+.insp-more .code pre .c{color:#9DB4C0}.insp-more .code pre .s{color:#8FE3A8}.insp-more .code pre .k{color:var(--light)}
 @media (max-width:900px){.insp{grid-template-columns:minmax(0,1fr)}.insp .view{min-height:340px}}
 .snap #out{animation:snap .3s}
 @keyframes snap{from{filter:brightness(2.2)}}

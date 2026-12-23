@@ -802,7 +802,7 @@ function applyLang() {
   document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = t(e.dataset.t); });
   if (samples.length) drawShow(showing, false);
   $("labShot").src = `https://themakerrobot.github.io/easydetect-lab/img/lab-${lang}.jpg`;
-  $("q").placeholder = t("search");
+  $("q").placeholder = t("search"); $("q").setAttribute("aria-label", t("search")); $("sort").setAttribute("aria-label", lang === "ko" ? "정렬" : "Sort");
   $("sort").innerHTML = `<option value="name">${esc(t("sortName"))}</option><option value="score">${esc(t("sortScore"))}</option><option value="classes">${esc(t("sortClasses"))}</option>`;
   $("sort").value = S.sort;
   heroTerm(); botTerm(); renderFacts();

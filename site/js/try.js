@@ -33,7 +33,7 @@ const T = {
     noteLic: "This model follows its dataset's terms. Check them before commercial use.",
     camErr: "Could not open the webcam: ",
     camDenied: "The camera is blocked: allow it in the address bar, then try again.", camNone: "No camera found.",
-    camBusy: "Another app is using the camera. Close it and try again.", camNoApi: "This browser cannot open a camera here (it needs https).", count: "{n} found", ms: "{0} ms", fps: "{0} fps",
+    camBusy: "Another app is using the camera. Close it and try again.", camGone: "The webcam was disconnected.", aDs: "Dataset", camNoApi: "This browser cannot open a camera here (it needs https).", count: "{n} found", ms: "{0} ms", fps: "{0} fps",
     samDefault: "MobileSAM", poseDefault: "COCO people", epNow: "running on {0}",
   },
   ko: {
@@ -56,7 +56,7 @@ const T = {
     noteLic: "이 모델은 데이터셋 라이선스를 따릅니다. 상업적 사용 전 확인하시기 바랍니다.",
     camErr: "웹캠을 열지 못했습니다: ",
     camDenied: "카메라 권한이 차단되어 있습니다. 주소창에서 카메라를 허용한 뒤 다시 시도해 주십시오.", camNone: "카메라를 찾을 수 없습니다.",
-    camBusy: "다른 앱이 카메라를 사용 중입니다. 해당 앱을 종료한 뒤 다시 시도해 주십시오.", camNoApi: "이 브라우저에서는 카메라를 사용할 수 없습니다(https 필요).", count: "{n}개", ms: "{0} ms", fps: "{0} fps",
+    camBusy: "다른 앱이 카메라를 사용 중입니다. 해당 앱을 종료한 뒤 다시 시도해 주십시오.", camGone: "웹캠 연결이 끊겼습니다.", aDs: "데이터셋", camNoApi: "이 브라우저에서는 카메라를 사용할 수 없습니다(https 필요).", count: "{n}개", ms: "{0} ms", fps: "{0} fps",
     samDefault: "MobileSAM", poseDefault: "COCO 사람", epNow: "{0}에서 실행 중",
   },
 };
@@ -407,6 +407,7 @@ async function camera() {
   S.camOpening = false;
   const v = $("vid"); v.removeAttribute("src"); v.srcObject = stream;
   try { await v.play(); } catch (e) { stream.getTracks().forEach((tr) => tr.stop()); v.srcObject = null; $("cam").textContent = t("camOn"); $("cam").classList.remove("on"); toast(camWhy(e)); return; }
+  stream.getVideoTracks()[0].onended = () => { if (S.live?.cam && v.srcObject === stream) { camera(); toast(t("camGone")); } };
   startLive(v, true);
   navigator.mediaDevices.enumerateDevices().then((ds) => { $("flipCam").hidden = ds.filter((d) => d.kind === "videoinput").length < 2; }).catch(() => {});
 }
@@ -575,6 +576,8 @@ function applyLang() {
   $("lang").textContent = lang === "ko" ? "EN" : "한국어";
   document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = t(e.dataset.t); });
   if (S.live && S.live.cam) $("cam").textContent = t("camOff");
+  for (const [id, k] of [["ds", "aDs"], ["conf", "conf"], ["ep", "runOn"]]) $(id).setAttribute("aria-label", t(k));
+  $("confV").textContent = Number($("conf").value).toFixed(2);
   if (S.list.length) drawHub();
   drawMine(); syncDraw(); drawSamples();
   if (S.waiting) $("title").textContent = t("lazy");

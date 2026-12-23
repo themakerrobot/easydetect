@@ -2,7 +2,7 @@
 /* inspect.html: show it good products (pictures or the webcam), then it says
    good or defect and where. js/inspector.js does the looking. */
 import { threads } from "./threads.js";
-import { Inspector, Steady, apart, drawInspection, glimpse, moved } from "./inspector.js";
+import { Inspector, Steady, apart, drawInspection, glimpse, moved, sameChance } from "./inspector.js";
 
 const $ = (id) => document.getElementById(id);
 const T = {
@@ -20,8 +20,8 @@ const T = {
     s3: "Inspected pictures", testPick: "Inspect pictures", strict: "Strictness", strictHint: "Right: stops more. Left: lets more through.",
     privacy: "Pictures are processed in this browser only: nothing is uploaded. The network (50 MB) is downloaded once and stays in the browser.",
     ok: "Good", ng: "Defect", wait: "Moving", waitHint: "It is judged once it is still.", score: "score {0}, over 1 is a defect", loading: "Downloading the network", starting: "Starting", looking: "Looking at the good ones", limit: "Setting the limit",
-    codeHead: "The same thing in Python", c1: "# a folder of good pictures", c2: "# webcam",
-    camErr: "Could not open the webcam: ", camGone: "The webcam was disconnected.", err: "Could not load: ", credit: "Sample pictures: VisA (Zou et al., ECCV 2022), CC BY 4.0. None of the ones inspected were learnt from.",
+    keep: "What it learnt", save: "Save as a file", openFile: "Open a file", keepHint: "The file works as it is in Python and ROS 2.", opened: "Opened: learnt from {0} good pictures.", notFile: "Not an inspection file (.npz): ", c3: "# or the file saved above", codeHead: "The same thing in Python", c1: "# a folder of good pictures", c2: "# webcam",
+    camErr: "Could not open the webcam: ", camGone: "The webcam was disconnected.", camDenied: "The camera is blocked: allow it in the address bar, then try again.", camNone: "No camera found.", camBusy: "Another app is using the camera. Close it and try again.", camNoApi: "This browser cannot open a camera here (it needs https).", err: "Could not load: ", credit: "Sample pictures: VisA (Zou et al., ECCV 2022), CC BY 4.0. None of the ones inspected were learnt from.",
   },
   ko: {
     navModels: "모델", navTry: "웹에서 해 보기", navTryS: "해 보기", navInspect: "불량 검사", navInspectS: "검사", navUse: "코드로 쓰기",
@@ -37,8 +37,8 @@ const T = {
     s3: "검사한 사진", testPick: "사진으로 검사", strict: "엄격함", strictHint: "오른쪽은 더 엄격하게, 왼쪽은 더 너그럽게 판정합니다.",
     privacy: "사진은 이 브라우저 안에서만 처리되며, 어디에도 업로드되지 않습니다. 모델(50 MB)은 최초 1회 내려받아 브라우저에 저장됩니다.",
     ok: "정상", ng: "불량", wait: "움직이는 중", waitHint: "멈추면 판정합니다.", score: "점수 {0}, 1을 넘으면 불량", loading: "모델을 받는 중", starting: "준비 중", looking: "정상 제품을 보는 중", limit: "기준을 정하는 중",
-    codeHead: "파이썬에서도 똑같이", c1: "# 정상 사진 폴더", c2: "# 웹캠",
-    camErr: "웹캠을 열지 못했습니다: ", camGone: "웹캠 연결이 끊겼습니다.", err: "불러오지 못했습니다: ", credit: "예시 사진: VisA (Zou et al., ECCV 2022), CC BY 4.0. 검사한 사진은 배울 때 쓰지 않았습니다.",
+    keep: "배운 것", save: "파일로 저장", openFile: "파일 열기", keepHint: "저장한 파일은 파이썬과 ROS 2에서도 그대로 씁니다.", opened: "열었습니다. 정상 사진 {0}장으로 배운 파일입니다.", notFile: "검사 파일(.npz)이 아닙니다: ", c3: "# 위에서 저장한 파일로", codeHead: "파이썬에서도 똑같이", c1: "# 정상 사진 폴더", c2: "# 웹캠",
+    camErr: "웹캠을 열지 못했습니다: ", camGone: "웹캠 연결이 끊겼습니다.", camDenied: "카메라 권한이 차단되어 있습니다. 주소창에서 카메라를 허용한 뒤 다시 시도해 주십시오.", camNone: "카메라를 찾을 수 없습니다.", camBusy: "다른 앱이 카메라를 사용 중입니다. 해당 앱을 종료한 뒤 다시 시도해 주십시오.", camNoApi: "이 브라우저에서는 카메라를 사용할 수 없습니다(https 필요).", err: "불러오지 못했습니다: ", credit: "예시 사진: VisA (Zou et al., ECCV 2022), CC BY 4.0. 검사한 사진은 배울 때 쓰지 않았습니다.",
   },
 };
 let lang = (() => { try { return localStorage.getItem("hub.lang"); } catch { return null; } })()
@@ -106,7 +106,7 @@ async function tool() {
 }
 async function learn() {
   if (S.busy || S.good.length < LEAST) return;
-  S.busy = S.learning = true; draw();
+  S.busy = S.learning = true; sameChance(); draw();
   try {
     const it = await tool(), n = S.good.length;
     if (!S.good.some((g) => g.p)) it.shapeFor(view(S.good[0].c));
@@ -136,14 +136,14 @@ const judge = (r) => { const k = strict(); return { ...r, score: r.score * k, ok
 
 function verdict(r) {
   const v = $("verdict"); v.hidden = !r; if (!r) return;
-  $("isGood").hidden = r.ok; v.className = `verdict ${r.ok ? "ok" : "ng"}`; v.children[0].textContent = t(r.ok ? "ok" : "ng"); v.children[1].textContent = t("score", r.score.toFixed(2));
+  $("isGood").hidden = r.ok || S.good.length + 1 < LEAST; v.className = `verdict ${r.ok ? "ok" : "ng"}`; v.children[0].textContent = t(r.ok ? "ok" : "ng"); v.children[1].textContent = t("score", r.score.toFixed(2));
 }
 function waiting() { const v = $("verdict"); v.hidden = false; $("isGood").hidden = true; v.className = "verdict wait"; v.children[0].textContent = t("wait"); v.children[1].textContent = t("waitHint"); }
 function show(src, r, area) { $("hello").hidden = true; $("out").hidden = false; if (r) drawInspection($("out"), src, r, area); else { const o = $("out"); o.width = src.width || src.videoWidth; o.height = src.height || src.videoHeight; o.getContext("2d").drawImage(src, 0, 0, o.width, o.height); } verdict(r); }
 
 /* which of the three steps this is, and the one thing to do now */
 function words1() {
-  const n = S.good.length, started = S.cam || n || S.busy;
+  const n = S.good.length, started = S.cam || n || S.busy || S.learnt;
   const step = S.learning ? 2 : S.learnt ? 3 : 1;
   $("flow").hidden = $("now").hidden = !started; $("flow").dataset.at = step;
   $("flow").querySelectorAll("li").forEach((li) => { const k = Number(li.dataset.step); li.className = k === step ? "on" : k < step ? "done" : ""; li.setAttribute("aria-current", k === step ? "step" : "false"); });
@@ -163,7 +163,8 @@ function draw() {
   words1();
   $("goodN").textContent = S.good.length || "";
   $("goods").innerHTML = S.good.map((g, i) => `<button type="button" data-g="${i}" title="${t("drop")}" aria-label="${t("drop")}"><img alt="" src="${g.thumb}"></button>`).reverse().join("");
-  $("goodHint").hidden = !!S.learnt;
+  $("goodHint").hidden = !!S.learnt; $("save").disabled = !S.learnt || S.busy;
+  $("out").style.touchAction = S.learnt || S.busy ? "auto" : "";      // a phone scrolls past it then
   $("learnt").textContent = S.learnt ? t("learnt", S.learnt) + (S.tool.side >= 448 ? "" : " " + t("slow", S.tool.side)) : "";
   $("testBox").hidden = !S.tests.length;
   $("tests").innerHTML = S.tests.map((x, i) => { const r = x.r && judge(x.r); return `<button type="button" data-i="${i}" class="${r ? (r.ok ? "ok" : "ng") : ""}" aria-pressed="${i === S.at}"><img alt="" src="${x.thumb}">${r ? `<span>${t(r.ok ? "ok" : "ng")}</span>` : ""}</button>`; }).join("");
@@ -173,12 +174,16 @@ function draw() {
   $("cam").textContent = t(S.cam ? "camOff" : "camOn");
 }
 
+/* why a camera did not open, in words */
+function camWhy({ name = "", message = "" }) {
+  return /NotAllowed|Security/.test(name) ? t("camDenied") : /NotFound|Overconstrained/.test(name) ? t("camNone") : /NotReadable|Abort/.test(name) ? t("camBusy") : t("camErr") + (message || name);
+}
 async function camera() {
   if (S.cam) { auto(false); S.cam.getTracks().forEach((k) => k.stop()); S.cam = null; verdict(null); draw(); return; }
   try {
-    if (!navigator.mediaDevices?.getUserMedia) throw new Error("https");
+    if (!navigator.mediaDevices?.getUserMedia) { toast(t("camNoApi")); return; }
     S.cam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
-  } catch (e) { toast(t("camErr") + (e.message || e.name)); return; }
+  } catch (e) { toast(camWhy(e)); return; }
   const v = $("vid"); v.srcObject = S.cam; await v.play(); if (!S.area && !S.learnt) setArea(frameOf(1, v.videoWidth, v.videoHeight)); draw();
   const mine = S.cam; let steady = null;
   mine.getVideoTracks()[0].onended = () => { if (S.cam === mine) { toast(t("camGone")); camera(); } };
@@ -251,6 +256,15 @@ $("shapes").onclick = (e) => { const b = e.target.closest("[data-shape]"); if (!
 /* a good one called a defect: it joins the good ones, and what it learnt is brought up to date */
 $("isGood").onclick = () => { const c = S.cam ? S.frame : S.tests[S.at]?.c; if (!c || S.busy) return; addGood(c); S.learnt = 0; verdict(null); toast(t("isGoodDone")); learn(); };
 $("again").onclick = $("redo").onclick = () => { if (S.busy || !S.learnt) return; S.learnt = 0; S.alike = false; for (const x of S.tests) x.r = null; verdict(null); draw(); };
+/* what it learnt, to a file and back */
+$("save").onclick = () => { if (!S.learnt) return; const a = document.createElement("a"); a.href = URL.createObjectURL(S.tool.file(S.area, strict())); a.download = "inspect.npz"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); };
+$("open").onchange = async (e) => {
+  const [file] = e.target.files; e.target.value = ""; if (!file || S.busy) return;
+  S.busy = true; draw();
+  try { const it = await tool(), { area, pictures } = await it.open(file); S.good = []; setArea(area); S.learnt = pictures; S.alike = false; $("strict").value = 1; $("strictV").textContent = "1.00"; toast(t("opened", pictures)); }
+  catch (x) { console.error(x); toast(t("notFile") + file.name); }
+  progress(null); S.busy = false; draw(); lookAll();
+};
 $("strict").oninput = () => { $("strictV").textContent = strict().toFixed(2); draw(); };
 $("stage").addEventListener("dragover", (e) => { e.preventDefault(); $("stage").classList.add("over"); });
 $("stage").addEventListener("dragleave", () => $("stage").classList.remove("over"));
@@ -260,7 +274,7 @@ $("stage").addEventListener("drop", async (e) => {
   if (S.learnt) { test(files); return; }
   for (const f of files) try { addGood(await open(f)); } catch { toast(t("err") + f.name); } draw();
 });
-function words() { document.documentElement.lang = lang; document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = t(e.dataset.t); }); $("lang").textContent = lang === "ko" ? "EN" : "한국어"; if (S.tests.length) $("credit").textContent = t("credit"); auto(false); draw(); }
+function words() { document.documentElement.lang = lang; document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = t(e.dataset.t); }); $("strict").setAttribute("aria-label", t("strict")); $("lang").textContent = lang === "ko" ? "EN" : "한국어"; if (S.tests.length) $("credit").textContent = t("credit"); auto(false); draw(); }
 $("lang").onclick = () => { lang = lang === "ko" ? "en" : "ko"; try { localStorage.setItem("hub.lang", lang); } catch {} words(); };
 words();
 threads();

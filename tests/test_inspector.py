@@ -4,7 +4,11 @@ patch's mean colour) takes DINOv2's place, so nothing is downloaded."""
 
 from __future__ import annotations
 
+import base64
 import json
+import shutil
+import subprocess
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -269,3 +273,23 @@ def test_the_command_line_saves_where_it_is_told_and_explains_mistakes(trained, 
         assert main(args) == 1
         assert capsys.readouterr().err.startswith("error: ")
     assert main(["export", model]) == 2
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_the_web_page_reads_and_writes_the_same_file(trained, tmp_path):
+    source = Path(__file__).resolve().parents[1] / "site" / "js" / "npz.js"
+    module = "data:text/javascript;base64," + base64.b64encode(source.read_bytes()).decode()
+    script = f"""
+        import fs from "node:fs";
+        const {{ read, write }} = await import("{module}");
+        const got = await read(new Blob([fs.readFileSync(process.argv[1])]));
+        fs.writeFileSync(process.argv[2], Buffer.from(await write(got).arrayBuffer()));"""
+    out = tmp_path / "web.npz"
+    subprocess.run(["node", "--input-type=module", "-e", script, str(trained.model_path), str(out)],
+                   check=True, timeout=60)
+    again = Inspector(out, verbose=False)
+    assert again.limit == trained.limit and again.shape == trained.shape
+    for mine, theirs in zip(again._banks, trained._banks, strict=True):
+        assert np.array_equal(mine, theirs.astype(np.float16))
+    bad = product(99, (200, 100))
+    assert again(bad)[0].score == pytest.approx(trained(bad)[0].score, rel=1e-3)

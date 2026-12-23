@@ -62,7 +62,7 @@ on those once there are enough.
 ## Stricter, looser
 
 The limit is set from the good pictures: each is scored against the others, and the
-limit is what 95 in 100 of them stay under. A few good ones are stopped, then. To move it, score a folder with a few of both kinds and look:
+limit is what 95 in 100 of them stay under (9 in 10 when there are few). A few good ones are stopped, then. To move it, score a folder with a few of both kinds and look:
 
 ```python
 check.val("check/")        # check/good/ and check/bad/
@@ -92,7 +92,7 @@ good pictures each at 448 px, with the limit it sets itself:
 | pipe fryum | 0.997 | 98% | 4% |
 | **mean** | **0.953** | **74%** | **4%** |
 
-From 30 good pictures instead of 100 the mean is 0.942 (70% caught, 6% of the good
+From 30 good pictures instead of 100 the mean is 0.945 (79% caught, 7% of the good
 ones stopped): enough to begin with, and more helps where products vary.
 
 AUROC is the chance that a defect scores above a good product: 0.5 is a guess, 1 is

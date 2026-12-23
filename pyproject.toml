@@ -9,7 +9,7 @@ description = "Easy real-time object detection you can ship: real-time DETR dete
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "easydetect/fonts/OFL.txt"]
 authors = [{ name = "leeyunjai", email = "leeyunjai1982@gmail.com" }]
 keywords = [
     "object-detection", "easydetect", "detr", "rt-detr", "transformer",

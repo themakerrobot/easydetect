@@ -42,3 +42,7 @@ started from the D-FINE COCO backbone above.
 
 No code or weights from AGPL-licensed projects are included. Only D-FINE's
 COCO-trained checkpoints are used; checkpoints pretrained on Objects365 are not.
+
+easydetect/fonts/Pretendard-SemiBold.otf (https://github.com/orioncactus/pretendard),
+Copyright (c) 2021 Kil Hyung-jin, is under the SIL Open Font License 1.1
+(easydetect/fonts/OFL.txt): names in Hangul on a drawn picture.

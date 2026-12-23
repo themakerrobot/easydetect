@@ -283,11 +283,9 @@ def build(weights: Path, data: str, folder: Path, size: int, limit: int | None,
 
 def name_tile(tile, text: str) -> None:
     """``text`` on a plate in the tile's corner, smaller where it would not fit."""
-    import cv2
+    from easydetect.plotting import draw_text, text_size
 
-    from easydetect.plotting import draw_text
-
-    width = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.55, 1)[0][0] + 12
+    width = text_size(text, 0.55, 1)[0] + 12
     draw_text(tile, text, 0, 0, 0.55 * min(1, tile.shape[1] / width))
 
 

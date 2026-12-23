@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from easydetect.plotting import color_for, draw_masks
 
@@ -51,3 +52,28 @@ def test_text_sits_on_its_plate():
     white = np.argwhere((img > 230).all(axis=2))             # the letters, inside the plate
     assert len(white) and white[:, 0].min() > y0 and white[:, 0].max() < y1
     assert white[:, 1].min() > x0 and white[:, 1].max() < x1
+
+
+@pytest.mark.parametrize("way", ["opencv", "pillow"])
+def test_a_name_in_hangul_is_written_not_question_marks(way, monkeypatch):
+    from easydetect import plotting
+
+    if way == "pillow":                          # OpenCV 4 takes no font files
+        pytest.importorskip("PIL")
+        monkeypatch.setattr(plotting, "_face", lambda: None)
+    elif plotting._face() is None:
+        pytest.skip("OpenCV 4")
+
+    def drawn(text):
+        img = np.zeros((60, 200, 3), np.uint8)
+        plotting.put_text(img, text, (5, 40), 1.0, (255, 255, 255), 2)
+        return img
+
+    a, b = drawn("컵"), drawn("곰")
+    assert a.any() and b.any() and (a != b).any()       # two "?" would be the same picture
+    w, above, below = plotting.text_size("컵", 1.0, 2)
+    ys, xs = np.nonzero(a.max(axis=2) > 60)
+    assert xs.min() >= 4 and xs.max() <= 5 + w + 1
+    assert ys.min() >= 40 - above - 1 and ys.max() <= 40 + below + 1
+    # half off the picture: cut, not an error
+    plotting.put_text(np.zeros((20, 20, 3), np.uint8), "가나다", (-8, 8), 1.0, (9, 9, 9), 2)

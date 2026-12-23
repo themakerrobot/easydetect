@@ -1,9 +1,19 @@
 # Apache-2.0
-"""Box drawing. Deliberately small: OpenCV rectangles and labels, no font files."""
+"""Box drawing. Deliberately small: OpenCV rectangles and labels, and one font
+for the letters OpenCV's own does not have (Hangul: OpenCV 4 and 5.1 write "?")."""
 
 from __future__ import annotations
 
+import threading
+from pathlib import Path
+
 import numpy as np
+
+#: Pretendard (SIL Open Font License, fonts/OFL.txt): every Hangul syllable, Latin, kana
+FONT = Path(__file__).with_name("fonts") / "Pretendard-SemiBold.otf"
+#: its size beside OpenCV's own font at scale 1
+_FONT_SIZE = 30
+_own = threading.local()                    # a FontFace keeps glyphs: one a thread
 
 #: A 20-colour palette (BGR), cycled by class index.
 PALETTE = [
@@ -16,6 +26,75 @@ PALETTE = [
 
 def color_for(index: int) -> tuple[int, int, int]:
     return PALETTE[int(index) % len(PALETTE)]
+
+
+def _face():
+    """The package's font for OpenCV 5; None on OpenCV 4, which takes no font files."""
+    import cv2
+
+    from .utils.imageio import cv2_path
+
+    if not hasattr(_own, "face"):
+        try:
+            _own.face = cv2.FontFace(cv2_path(FONT))
+        except (AttributeError, cv2.error):
+            _own.face = None
+    return _own.face
+
+
+def _pil_font(size: int):
+    """The same font through Pillow, where it is installed (torchvision brings it)."""
+    try:
+        from PIL import ImageFont
+
+        return ImageFont.truetype(str(FONT), size)
+    except (ImportError, OSError):
+        return None
+
+
+def text_size(text: str, scale: float, thick: int) -> tuple[int, int, int]:
+    """(width, height above the baseline, height below it) of ``text`` as put_text draws it."""
+    import cv2
+
+    size = max(8, round(_FONT_SIZE * scale))
+    if not text.isascii():
+        if (face := _face()) is not None:
+            _, y, w, h = cv2.getTextSize((0, 0), text, (0, 0), face, size)
+            return w, -y, y + h
+        if (font := _pil_font(size)) is not None:
+            x0, y0, x1, y1 = font.getbbox(text, anchor="ls")
+            return x1, -y0, max(y1, 0)
+    (w, above), below = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, scale, thick)
+    return w, above, below
+
+
+def put_text(img: np.ndarray, text: str, org: tuple[int, int], scale: float,
+             color: tuple[int, int, int], thick: int) -> None:
+    """``cv2.putText`` that writes Hangul too, whatever the OpenCV."""
+    import cv2
+
+    size = max(8, round(_FONT_SIZE * scale))
+    if not text.isascii():
+        if (face := _face()) is not None:
+            cv2.putText(img, text, org, color, face, size)
+            return
+        if (font := _pil_font(size)) is not None:
+            _pil_text(img, text, org, font, color)
+            return
+    cv2.putText(img, text, org, cv2.FONT_HERSHEY_SIMPLEX, scale, color, thick, cv2.LINE_AA)
+
+
+def _pil_text(img: np.ndarray, text: str, org: tuple[int, int], font, color) -> None:
+    from PIL import Image, ImageDraw
+
+    x0, y0, x1, y1 = font.getbbox(text, anchor="ls")
+    ink = Image.new("L", (x1 - x0, y1 - y0))
+    ImageDraw.Draw(ink).text((-x0, -y0), text, fill=255, font=font, anchor="ls")
+    left, top = org[0] + x0, org[1] + y0
+    cut = img[max(top, 0):max(top + ink.height, 0), max(left, 0):max(left + ink.width, 0)]
+    alpha = np.asarray(ink, np.float32)[max(-top, 0):, max(-left, 0):]
+    alpha = alpha[: cut.shape[0], : cut.shape[1], None] / 255
+    cut[:] = (cut * (1 - alpha) + np.array(color, np.float32) * alpha).astype(img.dtype)
 
 
 def draw_boxes(
@@ -55,20 +134,11 @@ def draw_boxes(
             text = f"id:{int(ids[i])} {text}"
         if conf:
             text += f" {float(boxes.conf[i]):.2f}"
-        (tw, th), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, font_scale, max(lw - 1, 1))
+        tw, th, _ = text_size(text, font_scale, max(lw - 1, 1))
         left, top = _label_position(x1, y1, y2, tw, th + 3, (h, w), placed)
         placed.append((left, top, left + tw, top + th + 3))
         cv2.rectangle(out, (left, top), (left + tw, top + th + 3), box_color, -1, cv2.LINE_AA)
-        cv2.putText(
-            out,
-            text,
-            (left, top + th),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            font_scale,
-            (255, 255, 255),
-            max(lw - 1, 1),
-            cv2.LINE_AA,
-        )
+        put_text(out, text, (left, top + th), font_scale, (255, 255, 255), max(lw - 1, 1))
     return out
 
 
@@ -79,11 +149,11 @@ def draw_text(img: np.ndarray, text: str, left: int, top: int, scale: float = 0.
     import cv2
 
     thick, pad = max(1, round(2 * scale)), max(3, round(8 * scale))
-    (tw, th), base = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, scale, thick)
+    tw, th, base = text_size(text, scale, thick)
     bottom = top + th + base + pad
     cv2.rectangle(img, (left, top), (left + tw + 2 * pad, bottom), (32, 32, 32), -1)
-    cv2.putText(img, text, (left + pad, top + th + (pad + 1) // 2 + base // 4),
-                cv2.FONT_HERSHEY_SIMPLEX, scale, (255, 255, 255), thick, cv2.LINE_AA)
+    put_text(img, text, (left + pad, top + th + (pad + 1) // 2 + base // 4), scale,
+             (255, 255, 255), thick)
     return bottom
 
 

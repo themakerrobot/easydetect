@@ -57,9 +57,16 @@ function grab(src, max = 1280) {
   const w = src.videoWidth || src.naturalWidth || src.width, h = src.videoHeight || src.naturalHeight || src.height, k = Math.min(1, max / Math.max(w, h));
   const c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext("2d").drawImage(src, 0, 0, c.width, c.height); return c;
 }
+/* a sample's file; a server too busy for a moment is asked again */
+async function get(url) {
+  for (let i = 0; ; i++) {
+    let why; try { const r = await fetch(url); if (r.ok) return r; why = new Error(`HTTP ${r.status}`); if (r.status < 500) i = 9; } catch (e) { why = e; }
+    if (i >= 3) throw why; await new Promise((r) => setTimeout(r, 700 * 2 ** i));
+  }
+}
 async function open(source) {
   // fetched, not linked: a Space sends its pictures from another address, whose pixels a page may not read
-  if (typeof source === "string") { const r = await fetch(source); if (!r.ok) throw new Error(`HTTP ${r.status}`); source = await r.blob(); }
+  if (typeof source === "string") source = await (await get(source)).blob();
   const img = new Image(); img.src = URL.createObjectURL(source); await img.decode();
   const c = grab(img); URL.revokeObjectURL(img.src); return c;
 }
@@ -215,7 +222,7 @@ function auto(on = !timer) {
 async function demo() {
   $("demo").disabled = true;
   try {
-    const { good, test } = await (await fetch("samples/inspect/list.json")).json();
+    const { good, test } = await (await get("samples/inspect/list.json")).json();
     S.good = []; S.tests = []; S.learnt = 0; S.area = null; S.alike = false; if (S.cam) await camera();
     for (const n of good) addGood(await open(`samples/inspect/${n}`));
     for (const n of test) { const c = await open(`samples/inspect/${n}`); S.tests.push({ c, thumb: small(c), r: null }); }

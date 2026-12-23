@@ -20,7 +20,7 @@ const T = {
     conf: "Score threshold", runOn: "Run on", epAuto: "Auto (WebGPU when there is a GPU)", epWasm: "CPU only (WASM)",
     found: "Found", foundHint: "Click a name to hide it or show it again.",
     privacy: "Pictures and videos are processed in this browser only: nothing is uploaded. Models download once and stay in the browser.",
-    save: "Save the result", hello: "Start with one of these pictures", hello2: "Or drop your own picture or video here, or turn on the webcam.", samples: "Sample pictures",
+    save: "Save the result", hello: "Start with one of these pictures", hello2: "Or drop your own picture or video here, or turn on the webcam.", samples: "Sample pictures", tally: "found",
     sAquarium: "Aquarium", sChess: "Chess", sRoad: "Road", sCat: "Cat", sDrawing: "Drawings",
     detect: "Detection", segment: "Segmentation", pose: "Keypoints", classify: "Classification", px: "px", int8: "8-bit",
     loading: "Downloading", loadingRt: "Starting the runtime", ready: "Ready", noModel: "Pick a model first.",
@@ -43,7 +43,7 @@ const T = {
     conf: "점수 기준", runOn: "실행", epAuto: "자동 (GPU가 있으면 WebGPU)", epWasm: "CPU만 (WASM)",
     found: "찾은 것", foundHint: "이름을 클릭하면 숨기거나 다시 표시합니다.",
     privacy: "사진과 영상은 이 브라우저 안에서만 처리되며, 어디에도 업로드되지 않습니다. 모델은 최초 1회 내려받아 브라우저에 저장됩니다.",
-    save: "결과 저장", hello: "예시 사진으로 시작하십시오", hello2: "직접 찍은 사진이나 영상을 여기에 끌어다 놓거나, 웹캠을 켜도 됩니다.", samples: "예시 사진",
+    save: "결과 저장", hello: "예시 사진으로 시작하십시오", hello2: "직접 찍은 사진이나 영상을 여기에 끌어다 놓거나, 웹캠을 켜도 됩니다.", samples: "예시 사진", tally: "개 찾음",
     sAquarium: "수족관", sChess: "체스", sRoad: "도로", sCat: "고양이", sDrawing: "손그림",
     detect: "감지", segment: "세그멘테이션", pose: "키포인트", classify: "분류", px: "px", int8: "8비트",
     loading: "받는 중", loadingRt: "실행기 준비 중", ready: "준비되었습니다", noModel: "먼저 모델을 선택하십시오.",
@@ -287,11 +287,17 @@ function grab(el, live) {
 
 async function analyse(src, still) {
   const model = S.model; if (!model) { toast(t("noModel")); return; }
+  if (still) {                               // the light on, and a frame to show it before the model takes the thread
+    drawPlain(src); $("view").classList.add("scan");
+    await new Promise((go) => requestAnimationFrame(() => setTimeout(go, 30)));
+  }
   try { await analyseOnce(model, src, still); } catch (e) {
     if (!(await model.toWasm())) { toast(t("err") + (e.message || e)); throw e; }   // the GPU gave up: once more on the CPU
     await analyseOnce(model, src, still);
-  }
+  } finally { $("view").classList.remove("scan"); }
 }
+/* what a still picture came to, in its corner */
+function tally(n, said) { $("tally").hidden = Boolean(S.live || S.pad); $("tallyN").textContent = n; $("tallySaid").textContent = said; }
 async function analyseOnce(model, src, still) {
   const w = src.width, h = src.height;
   const t0 = performance.now();
@@ -314,7 +320,7 @@ async function finish({ src, raw, emb, model }) {
     render($("out"), src, top, model);
     $("out").hidden = false; $("hello").hidden = true; $("save").disabled = false;
     drawFound([], model);
-    S.count = 0; stat();
+    S.count = 0; stat(); tally(`${Math.round(prob * 100)}%`, model.names[cls] ?? cls);
     return;
   }
   const all = model.boxes(raw, w, h, S.conf ?? model.conf);
@@ -324,7 +330,7 @@ async function finish({ src, raw, emb, model }) {
   render($("out"), src, dets, model);
   $("out").hidden = false; $("hello").hidden = true; $("save").disabled = false;
   drawFound(all, model);
-  S.count = dets.length; stat();
+  S.count = dets.length; stat(); tally(dets.length, t("tally"));
 }
 function stat() {
   const speed = S.live ? (S.fps ? t("fps").replace("{0}", S.fps.toFixed(1)) : "") : (S.ms ? t("ms").replace("{0}", Math.round(S.ms)) : "");
@@ -352,7 +358,7 @@ async function openFile(f) {
   if (S.model) await analyse(c, true);
   else { S.last = { src: c }; drawPlain(c); }
 }
-function drawPlain(c) { const o = $("out"); o.width = c.width; o.height = c.height; o.getContext("2d").drawImage(c, 0, 0); o.hidden = false; $("hello").hidden = true; }
+function drawPlain(c) { $("tally").hidden = true; const o = $("out"); o.width = c.width; o.height = c.height; o.getContext("2d").drawImage(c, 0, 0); o.hidden = false; $("hello").hidden = true; }
 
 /* why a camera did not open, in words */
 function camWhy(e) {
@@ -400,7 +406,7 @@ async function camera() {
 function startLive(video, cam) {
   S.last = null; S.fps = 0;
   const live = { video, cam };
-  S.live = live;
+  S.live = live; $("tally").hidden = true;
   $("out").hidden = false; $("hello").hidden = true; $("save").disabled = false;
   live.loop = live$({ video, canvas: $("out"), max: 1280, getModel: () => S.model,
     conf: () => S.conf, hidden: () => S.hidden,
@@ -470,7 +476,7 @@ function startPad() {
   const light = S.src === "hub" && DRAW[S.ds] === "light";
   const n = padSize();
   S.pad = { ink: Object.assign(document.createElement("canvas"), { width: n, height: n }), n, light, line: lineFor(n, light), last: null, busy: false, again: false, at: 0 };
-  clearInk(); S.last = null; S.said = ""; S.count = 0; S.ms = 0;
+  $("tally").hidden = true; clearInk(); S.last = null; S.said = ""; S.count = 0; S.ms = 0;
   $("out").classList.add("pad"); $("padClear").hidden = false;
   showPad(); syncDraw(); stat(); toast(t("padHint"));
 }

@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="css/themaker-ui.css">
 <link rel="stylesheet" href="css/hub.css">
 <link rel="stylesheet" href="css/official.css">
+<link rel="stylesheet" href="css/show.css">
 <script src="js/theme.js"></script>
 </head>
 <body>
@@ -25,8 +26,9 @@
   <button type="button" class="lang-toggle" id="lang">EN</button>
 </header>
 
-<div class="page">
-  <section class="hero">
+<section class="hero" id="hero">
+  <div class="glow" aria-hidden="true"><img id="glowA" alt=""><img id="glowB" alt=""></div>
+  <div class="in">
     <div class="say">
       <h2 id="heroTitle"></h2>
       <p class="lead" data-t="lead"></p>
@@ -37,22 +39,25 @@
       <button type="button" class="pip" id="pip"><code>pip install easydetect</code><span data-t="copy"></span></button>
     </div>
     <figure class="show" id="show" hidden>
-      <div class="seen"><img id="showImg" alt=""><svg id="showBox" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg><div id="showTag" class="tagsOn" aria-hidden="true"></div></div>
-      <figcaption>
-        <div class="row picks" id="picks" role="group"></div>
-        <div class="told"><b id="showSaid"></b><a id="showTry"></a></div>
-        <small id="showCredit"></small>
-      </figcaption>
+      <div class="seen" id="seen"><img id="showImg" alt=""><svg id="showBox" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg><div id="showTag" class="tagsOn" aria-hidden="true"></div><i class="beam" aria-hidden="true"></i>
+        <div class="told"><b id="showN" class="num"></b><span id="showSaid"></span></div></div>
+      <figcaption><a id="showTry"></a><small id="showCredit"></small></figcaption>
     </figure>
-  </section>
+  </div>
+  <div class="reel"><div class="picks" id="picks" role="group"></div><button type="button" class="hold" id="hold"></button></div>
+</section>
+<section class="wall" id="wall" hidden></section>
 
+<div class="page">
   <section class="browse" id="models">
+    <h2 class="big" data-t="findHead"></h2>
     <div class="finder">
       <input class="inp" type="search" id="q" aria-label="search">
       <div class="seg" id="tasks" role="group"></div>
       <select class="inp" id="sort" aria-label="sort"></select>
     </div>
     <div class="chips" id="chips"></div>
+    <div class="cats" id="cats" hidden></div>
     <div id="grid"><div class="skel"></div></div>
   </section>
 
@@ -65,13 +70,17 @@
       <h3 data-t="speedHead"></h3>
       <div id="proof"></div>
       <p class="hint" data-t="licShort"></p>
-      <div class="lab">
-        <div><h3 data-t="labTitle"></h3><p data-t="labLead"></p><p class="hint" data-t="labNote"></p></div>
-        <a class="db" href="https://themakerrobot.github.io/easydetect-lab/" target="_blank" rel="noopener" data-t="labStart"></a>
-      </div>
     </div>
   </section>
 </div>
+
+<section class="labband">
+  <div class="in">
+    <div><h2 class="big" data-t="labTitle"></h2><p data-t="labLead"></p><p class="hint" data-t="labNote"></p>
+      <a class="db" href="https://themakerrobot.github.io/easydetect-lab/" target="_blank" rel="noopener" data-t="labStart"></a></div>
+    <img id="labShot" alt="" loading="lazy" width="1440" height="960">
+  </div>
+</section>
 
 <footer class="site">
   <div><div class="brand-line"><img src="img/themaker.png" alt="">THE MAKER · easydetect</div><span data-t="ftAbout"></span><br>© circulus · <a style="display:inline" href="https://themakerrobot.github.io/themakerrobot/" target="_blank" rel="noopener">THE MAKER</a> · Apache-2.0</div>
@@ -109,8 +118,8 @@ const T = {
     tryHead: "Quick start",
     title: "{n} models that find things in pictures",
     lead: "From aquarium fish to road traffic, trained on {d} public datasets. Pick one and run it on a CPU, GPU, Intel NPU or Raspberry Pi.",
-    navUse: "Use in code", browseAll: "Browse the models", speedHead: "Speed and score", seeAll: "See all {n}", more: "Show {n} more", results: "{n} datasets",
-    sAquarium: "Aquarium", sChess: "Chess", sRoad: "Road", sCat: "Cat", sDrawing: "Drawings", showSaid: "{n} found", showTry: "Run it on this picture yourself", showPic: "Picture",
+    navUse: "Use in code", findHead: "What do you want to find?", hold: "Pause", play: "Play", wallHead: "What the models found", browseAll: "Browse the models", speedHead: "Speed and score", raceNote: "COCO mAP50-95 beside each name; the bars are the time for one picture (shorter is faster).", seeAll: "See all {n}", more: "Show {n} more", results: "{n} datasets",
+    sAquarium: "Aquarium", sChess: "Chess", sRoad: "Road", sCat: "Cat", sDrawing: "Drawings", showSaid: "found", showTry: "Run it on this picture yourself", showPic: "Picture",
     thModel: "Model", thScore: "COCO mAP50-95", thSpeed: "Time per picture",
     datasets: "datasets", models: "models",
     licShort: "The code and the base models (ed-s, ed-l) are Apache-2.0. Each model follows the license of its dataset; please review it before commercial use.",
@@ -148,8 +157,8 @@ const T = {
     tryHead: "빠른 시작",
     title: "사진에서 물체를 찾는 모델 {n}개",
     lead: "수족관 물고기부터 도로 위 차량까지, 공개 데이터셋 {d}개로 학습했습니다. 골라서 CPU, GPU, 인텔 NPU, 라즈베리파이에서 바로 실행하십시오.",
-    navUse: "코드로 쓰기", browseAll: "모델 둘러보기", speedHead: "속도와 점수", seeAll: "{n}개 모두 보기", more: "{n}개 더 보기", results: "데이터셋 {n}개",
-    sAquarium: "수족관", sChess: "체스", sRoad: "도로", sCat: "고양이", sDrawing: "손그림", showSaid: "{n}개 찾음", showTry: "이 사진으로 직접 해 보기", showPic: "사진",
+    navUse: "코드로 쓰기", findHead: "무엇을 찾고 싶으십니까?", hold: "멈춤", play: "재생", wallHead: "모델들이 찾은 것", browseAll: "모델 둘러보기", speedHead: "속도와 점수", raceNote: "이름 옆 숫자는 COCO mAP50-95이고, 막대는 사진 한 장을 처리하는 시간입니다. 짧을수록 빠릅니다.", seeAll: "{n}개 모두 보기", more: "{n}개 더 보기", results: "데이터셋 {n}개",
+    sAquarium: "수족관", sChess: "체스", sRoad: "도로", sCat: "고양이", sDrawing: "손그림", showSaid: "개 찾음", showTry: "이 사진으로 직접 해 보기", showPic: "사진",
     thModel: "모델", thScore: "COCO mAP50-95", thSpeed: "한 장 처리 시간",
     datasets: "데이터셋", models: "모델",
     licShort: "코드와 기본 모델(ed-s, ed-l)은 Apache-2.0입니다. 각 모델은 학습 데이터셋의 라이선스를 따르므로, 상업적 사용 전 확인하시기 바랍니다.",
@@ -317,7 +326,7 @@ async function load() {
 function hay(d) { return [d.id, d.name, d.title, d.category, CAT_KO[d.category] || "", ...d.tasks, ...d.tasks.map((k) => T.ko[k]), ...d.classes].join(" ").toLowerCase(); }
 
 /* ---------- list ---------- */
-function renderAll() { renderFacts(); renderTasks(); renderChips(); renderGrid(); }
+function renderAll() { renderFacts(); renderTasks(); renderChips(); renderWall(); renderCats(); renderGrid(); }
 const shown = () => S.task || "detect";
 function best(d) { return Math.max(0, ...d.variants.filter((v) => v.task === shown() && RANK(v) === 1).map((v) => v.score || 0)); }
 /* the larger model, where one was trained (ed-l at 640 px, a classifier's at 224) */
@@ -344,12 +353,14 @@ function renderProof() {
   const coco = S.datasets.find((d) => d.id === "coco");
   const at = (name) => coco && coco.variants.find((v) => v.name === name);
   const s640 = at("ed-s-640"), s320 = at("ed-s-320"), l640 = at("ed-l-640");
-  const row = (label, score, speeds) => `<tr><th scope="row">${esc(label)}</th><td class="num">${f3(score)}</td><td>${speeds.map((x) => `<span>${esc(x)}</span>`).join("")}</td></tr>`;
-  $("proof").innerHTML = coco ? `<table class="speed"><thead><tr><th>${esc(t("thModel"))}</th><th>${esc(t("thScore"))}</th><th>${esc(t("thSpeed"))}</th></tr></thead><tbody>${[
-    s320 && s320.score_int8 != null ? row(`ed-s 320 ${t("int8")}`, s320.score_int8, t("pf320")) : "",
+  const ms = (x) => Number(/([\d.]+) ms/.exec(x)[1]);
+  const row = (label, score, speeds) => `<div class="race"><div class="who"><b>${esc(label)}</b><span class="num">${f3(score)}</span></div>
+    <div class="runs">${speeds.map((x) => `<div class="run"><span>${esc(x.replace(/ [\d.]+ ms/, ""))}</span><i style="--w:${(ms(x) / 318 * 100).toFixed(1)}%"></i><b class="num">${ms(x)} ms</b></div>`).join("")}</div></div>`;
+  $("proof").innerHTML = coco ? `<p class="hint">${esc(t("raceNote"))}</p>` + [
     s640 ? row("ed-s 640", s640.score, t("pf640")) : "",
     l640 ? row("ed-l 640", l640.score, t("pfL")) : "",
-  ].join("")}</tbody></table>` : "";
+    s320 && s320.score_int8 != null ? row(`ed-s 320 ${t("int8")}`, s320.score_int8, t("pf320")) : "",
+  ].join("") : "";
 }
 function renderChips() {
   const count = new Map();
@@ -357,6 +368,33 @@ function renderChips() {
   for (const d of pool) count.set(d.category, (count.get(d.category) || 0) + 1);
   $("chips").innerHTML = [`<button type="button" class="db${S.cat ? "" : " on"}" data-cat="">${esc(t("all"))} <small>${pool.length}</small></button>`,
     ...ORDER.filter((c) => count.has(c)).map((c) => `<button type="button" class="db${S.cat === c ? " on" : ""}" data-cat="${esc(c)}">${esc(catName(c))} <small>${count.get(c)}</small></button>`)].join("");
+}
+/* two rows of what the models found, passing by (samples/wall.json, pictures kept
+   beside the page so they are there at once); the second half of each row repeats
+   the first so that it loops, and is hidden from readers and the tab key */
+let wall = [], walled = "";
+fetch("samples/wall.json").then((r) => r.json()).then((w) => { wall = w; renderWall(); }).catch(() => {});
+function renderWall() {
+  if (walled === lang || !S.datasets.length || !wall.length) return; walled = lang;
+  const tile = (d, copy) => `<button type="button" data-id="${esc(d.id)}"${copy ? ' tabindex="-1" aria-hidden="true"' : ""}><img src="samples/wall/${d.id}.jpg" alt="" width="320" height="240" decoding="async"><span>${esc(d.name)}</span></button>`;
+  $("wall").setAttribute("aria-label", t("wallHead")); $("wall").hidden = false;
+  $("wall").innerHTML = wall.map((ids) => { const r = ids.map((id) => S.datasets.find((d) => d.id === id)).filter(Boolean);
+    return `<div class="lane" style="--n:${r.length}">${[0, 1].map((k) => r.map((d) => tile(d, k)).join("")).join("")}</div>`; }).join("");
+}
+/* the categories as pictures, while nothing is picked or typed */
+const CAT_PIC = { "Underwater": "aquarium", "People, safety and traffic": "road", "Animals and environment": "cat", "Games and video": "chess", "Getting started": "drawing",
+  "Medical and microscopy": "wall/rf100-mitosis-gjs3g", "Agriculture and plants": "wall/gwhd", "Aerial and earth": "wall/rf100vl-uavdet-small", "Industry and electronics": "wall/rf100vl-2024-frc",
+  "Documents and screens": "wall/coco-text", "Everyday objects": "wall/rf100-pills-sxdht", "General objects": "wall/coco", "Other": "wall/rf100-soda-bottles" };
+const CAT_AT = ["Underwater", "People, safety and traffic", "Animals and environment", "Games and video", "Getting started", "Medical and microscopy",
+  "Agriculture and plants", "Aerial and earth", "Industry and electronics", "Documents and screens", "Everyday objects", "General objects", "Other"];
+function renderCats() {
+  const plain = !S.cat && !S.q.trim() && S.sort === "name" && S.datasets.length;
+  $("cats").hidden = !plain; $("chips").hidden = !!plain;
+  if (!plain) return;
+  $("cats").innerHTML = CAT_AT.map((c, i) => {
+    const mine = S.datasets.filter((d) => d.category === c && (!S.task || d.tasks.includes(S.task))); if (!mine.length) return "";
+    return `<button type="button" data-cat="${esc(c)}" class="c${i}"><img alt="" loading="lazy" src="${CAT_PIC[c] ? `samples/${CAT_PIC[c]}.jpg` : thumbOf(mine[0], S.task)}"><b>${esc(catName(c))}</b><span class="num">${mine.length}</span></button>`;
+  }).join("");
 }
 function sc(v, label) {
   if (!v) return "";
@@ -390,6 +428,7 @@ const card = (d) => `<button type="button" class="card" data-id="${esc(d.id)}">
 const perRow = () => Math.max(1, Math.floor(($("grid").clientWidth + 16) / (216 + 16)));
 const PAGE = 40;
 function renderGrid() {
+  renderCats();
   const words = S.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const list = S.datasets.filter((d) => (!S.task || d.tasks.includes(S.task)) && (!S.cat || d.category === S.cat)
     && (!words.length || words.every((w) => hay(d).includes(w))));
@@ -421,28 +460,55 @@ let sized; addEventListener("resize", () => { clearTimeout(sized); sized = setTi
    model it names; try.html?s=<id> runs that model on it in the browser */
 const PAL = ["#FF3838", "#FF9D97", "#FF701F", "#FFB21D", "#CFD231", "#48F90A", "#92CC17", "#3DDB86", "#1A9334", "#00D4BB", "#2C99A8", "#00C2FF", "#344593", "#6473FF", "#0018EC", "#8438FF", "#520085", "#CB38FF", "#FF95C8", "#FF37C7"];
 const inkOn = (h) => (parseInt(h.slice(1, 3), 16) * .299 + parseInt(h.slice(3, 5), 16) * .587 + parseInt(h.slice(5), 16) * .114 > 150 ? "#111" : "#fff");
-let samples = [], showing = null;
+let samples = [], showing = null, glowOn = 0, counting = 0;
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+const SWEEP = 1500;                                  // ms the light takes across the picture
 function drawShow(id, move = true) {
   const s = samples.find((x) => x.id === id) || samples[0]; if (!s) return;
-  showing = s.id; const pct = (v) => (v * 100).toFixed(2);
+  move = move && !still.matches;
+  const other = showing !== s.id; showing = s.id; const pct = (v) => (v * 100).toFixed(2);
   $("showImg").src = `samples/${s.id}.jpg`; $("showImg").alt = [...new Set(s.dets.map((d) => d.n))].join(", ");
-  document.querySelector(".seen").style.aspectRatio = `${s.w} / ${s.h}`;
-  $("showBox").innerHTML = s.dets.map((d, i) => { const [x1, y1, x2, y2] = d.b; const c = PAL[d.c % PAL.length];
-    return (d.p ? `<path d="M${d.p.map(([x, y]) => `${pct(x)} ${pct(y)}`).join("L")}Z" fill="${c}" fill-opacity=".42" stroke="none"/>` : "")
-      + `<rect x="${pct(x1)}" y="${pct(y1)}" width="${pct(x2 - x1)}" height="${pct(y2 - y1)}" stroke="${c}" pathLength="1" style="--i:${Math.min(i, 24)}"/>`; }).join("");
+  $("seen").style.aspectRatio = `${s.w} / ${s.h}`;
+  if (other) {                                       // the picture's own colours light the room
+    const [a, b] = glowOn ? [$("glowB"), $("glowA")] : [$("glowA"), $("glowB")];
+    b.src = `samples/${s.id}.jpg`; b.className = "on"; a.className = ""; glowOn ^= 1;
+  }
+  const at = (d) => `--d:${Math.round((d.b[0] + d.b[2]) / 2 * SWEEP)}ms`;
+  $("showBox").innerHTML = s.dets.map((d) => { const [x1, y1, x2, y2] = d.b; const c = PAL[d.c % PAL.length];
+    return (d.p ? `<path d="M${d.p.map(([x, y]) => `${pct(x)} ${pct(y)}`).join("L")}Z" fill="${c}" fill-opacity=".42" stroke="none" style="${at(d)}"/>` : "")
+      + `<rect x="${pct(x1)}" y="${pct(y1)}" width="${pct(x2 - x1)}" height="${pct(y2 - y1)}" stroke="${c}" style="${at(d)}"/>`; }).join("");
   // names on the boxes with room for one; the small ones are told by their colour
-  $("showTag").innerHTML = s.dets.filter((d) => (d.b[2] - d.b[0]) > .085 && (d.b[3] - d.b[1]) > .045).map((d, i) => { const c = PAL[d.c % PAL.length];
-    return `<span style="left:${pct(Math.max(0, d.b[0]))}%;top:${pct(Math.max(.036, d.b[1]))}%;background:${c};color:${inkOn(c)};--i:${i}">${esc(d.n)}</span>`; }).join("");
-  const b = $("showBox"); b.classList.remove("draw"); $("showTag").classList.remove("draw");
-  if (move) { void b.getBoundingClientRect(); b.classList.add("draw"); $("showTag").classList.add("draw"); }
+  $("showTag").innerHTML = s.dets.filter((d) => (d.b[2] - d.b[0]) > .085 && (d.b[3] - d.b[1]) > .045).map((d) => { const c = PAL[d.c % PAL.length];
+    return `<span style="left:${pct(Math.max(0, d.b[0]))}%;top:${pct(Math.max(.036, d.b[1]))}%;background:${c};color:${inkOn(c)};${at(d)}">${esc(d.n)}</span>`; }).join("");
+  $("seen").classList.remove("sweep");
+  if (move) { void $("seen").offsetWidth; $("seen").classList.add("sweep"); }
+  // the count goes up as the light passes each one
+  cancelAnimationFrame(counting);
+  const when = s.dets.map((d) => (d.b[0] + d.b[2]) / 2 * SWEEP), from = performance.now();
+  const count = (now) => { const n = move ? when.filter((w) => w <= now - from).length : when.length; $("showN").textContent = n; if (n < when.length) counting = requestAnimationFrame(count); };
+  count(from);
   const by = new Map(); for (const d of s.dets) by.set(d.n, (by.get(d.n) || 0) + 1);
-  $("showSaid").textContent = `${t("showSaid").replace("{n}", s.dets.length)}: ${[...by].sort((a, c) => c[1] - a[1]).slice(0, 4).map(([k, n]) => (n > 1 ? `${k} ${n}` : k)).join(", ")}${by.size > 4 ? " …" : ""}`;
+  $("showSaid").innerHTML = `${esc(t("showSaid"))}<small>${esc([...by].sort((a, c) => c[1] - a[1]).slice(0, 3).map(([k, n]) => (n > 1 ? `${k} ${n}` : k)).join(", "))}${by.size > 3 ? " …" : ""}</small>`;
   $("showTry").textContent = t("showTry"); $("showTry").href = `try.html?s=${s.id}#${s.ds}/${s.model}`;
   const [who, lic, url] = s.credit;
   $("showCredit").innerHTML = `${esc(t("showPic"))}: <a href="${esc(url)}" target="_blank" rel="noopener">${esc(who)}</a>, ${esc(lic)}`;
-  $("picks").innerHTML = samples.map((x) => `<button type="button" data-s="${x.id}" aria-pressed="${x.id === s.id}"><img src="samples/${x.id}.jpg" alt="" width="64" height="64"><span>${esc(t("s" + x.id[0].toUpperCase() + x.id.slice(1)))}</span></button>`).join("");
+  $("picks").innerHTML = samples.map((x) => `<button type="button" data-s="${x.id}" aria-pressed="${x.id === s.id}"><img src="samples/${x.id}.jpg" alt="" width="64" height="64"><span>${esc(t("s" + x.id[0].toUpperCase() + x.id.slice(1)))}</span><i></i></button>`).join("");
+  $("hold").textContent = t(playing ? "hold" : "play");
 }
-fetch("samples/samples.json").then((r) => r.json()).then((s) => { samples = s; $("show").hidden = false; drawShow(s[0].id); }).catch(() => {});
+/* the scenes change by themselves while the hero is on screen, until someone
+   picks one or stops them (and never where less motion is asked for) */
+let playing = !still.matches, inView = true, next = 0;
+function play() {
+  clearTimeout(next); $("hero").classList.toggle("playing", playing && inView && !document.hidden);
+  if (!playing || !inView || document.hidden || !samples.length) return;
+  next = setTimeout(() => { const i = samples.findIndex((x) => x.id === showing); drawShow(samples[(i + 1) % samples.length].id); play(); }, 7000);
+}
+new IntersectionObserver(([e]) => { inView = e.isIntersecting; play(); }, { threshold: .25 }).observe($("hero"));
+document.addEventListener("visibilitychange", play);
+$("hold").addEventListener("click", () => { playing = !playing; drawShow(showing, playing); play(); });
+fetch("samples/samples.json").then((r) => r.json()).then((s) => { samples = s; $("show").hidden = false; drawShow(s[0].id); play(); for (const x of s) new Image().src = `samples/${x.id}.jpg`; }).catch(() => {});
+/* the speed bars grow when they are first seen */
+new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { $("proof").classList.add("go"); o.disconnect(); } }, { threshold: .3 }).observe($("proof"));
 
 /* ---------- detail ---------- */
 let current = null;
@@ -699,6 +765,7 @@ function applyLang() {
   $("lang").textContent = lang === "ko" ? "EN" : "한국어";
   document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = t(e.dataset.t); });
   if (samples.length) drawShow(showing, false);
+  $("labShot").src = `https://themakerrobot.github.io/easydetect-lab/img/lab-${lang}.jpg`;
   $("q").placeholder = t("search");
   $("sort").innerHTML = `<option value="name">${esc(t("sortName"))}</option><option value="score">${esc(t("sortScore"))}</option><option value="classes">${esc(t("sortClasses"))}</option>`;
   $("sort").value = S.sort;
@@ -716,7 +783,9 @@ $("grid").addEventListener("click", (e) => {
   if (all) { S.cat = all.dataset.cat; S.page = 1; renderChips(); renderGrid(); $("models").scrollIntoView(); return; }
   if (e.target.closest("[data-more]")) { const at = document.querySelectorAll("#grid .card").length; S.page++; renderGrid(); document.querySelectorAll("#grid .card")[at]?.focus({ preventScroll: true }); }
 });
-$("picks").addEventListener("click", (e) => { const b = e.target.closest("[data-s]"); if (!b) return; const id = b.dataset.s; drawShow(id); document.querySelector(`#picks [data-s="${id}"]`).focus({ preventScroll: true }); });
+$("picks").addEventListener("click", (e) => { const b = e.target.closest("[data-s]"); if (!b) return; const id = b.dataset.s; playing = false; play(); drawShow(id); document.querySelector(`#picks [data-s="${id}"]`).focus({ preventScroll: true }); });
+$("wall").addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) openDetail(b.dataset.id); });
+$("cats").addEventListener("click", (e) => { const b = e.target.closest("[data-cat]"); if (!b) return; S.cat = b.dataset.cat; S.page = 1; renderChips(); renderGrid(); $("models").scrollIntoView(); });
 $("pip").addEventListener("click", () => copy("pip install easydetect"));
 $("detail").addEventListener("click", (e) => {
   if (e.target === $("detail") || e.target.closest("#close")) return $("detail").close();

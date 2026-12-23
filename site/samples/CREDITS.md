@@ -7,3 +7,6 @@ Each is cropped or scaled; `samples.json` holds what the named hub model finds i
 - `road.jpg`: Vehicles, Roboflow 100, CC BY 4.0, https://huggingface.co/datasets/Francesco/vehicles-q0x2v
 - `cat.jpg`: Chelsea, Stéfan van der Walt (scikit-image), CC0, https://scikit-image.org/docs/stable/api/skimage.data.html
 - `drawing.jpg`: The Quick, Draw! Dataset, Google, CC BY 4.0, https://github.com/googlecreativelab/quickdraw-dataset
+
+`wall/` holds pictures of the hub's own (`<dataset>/thumb.jpg`): one picture of each dataset with
+what its model found drawn on it. Each opens that dataset's page, with its source, licence and credit.

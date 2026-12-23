@@ -6,6 +6,8 @@
 .verdict{display:flex;align-items:baseline;gap:16px;padding:12px 22px;color:#fff;border-radius:17px 17px 0 0}
 .verdict b{font-size:clamp(30px,4vw,52px);font-weight:800;letter-spacing:-.04em;line-height:1.1}
 .verdict span{font-size:16px;font-weight:600}
+.verdict .db{margin-left:auto;align-self:center;background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.6);color:#fff}
+.verdict .db:hover{background:#fff;color:#8E1D17}
 .verdict.ok{background:#1E7A46}
 .verdict.ng{background:#B3261E}
 .insp .drop .acts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:22px}

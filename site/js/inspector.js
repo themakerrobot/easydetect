@@ -6,7 +6,7 @@
 import { runtime, fetchModel, ASSETS } from "./engine.js";
 
 export const NETWORK = `${ASSETS}/inspector/patches.onnx`;
-const PATCH = 14, DIM = 384, FOLDS = 5, BANK = 8000, ODDEST = .003, UNDER = .95;
+const PATCH = 14, DIM = 384, FOLDS = 5, BANK = 8000, ODDEST = .003, UNDER = .95, UNDER_FEW = .9, ROOM = .85;
 /* few good pictures, or all alike (a webcam's): each is also seen moved, turned and
    relit a little, until there are about 48 (24 without a GPU, which is slow here). As easydetect/inspector.py */
 const SHIFT = .08, TURN = 10, ZOOM = .05, LIGHT = .12;
@@ -89,9 +89,9 @@ export class Inspector {
       for (let i = 0; i < all.length; i++) if (fold(i) === f) { apart[k][i] = await this.distance(all[i][k], others, k); onProgress(++done, 2 * all.length); }
     }
     this.norms = apart.map((d) => spread(d.flatMap((v) => Array.from(v))));
-    const ranked = all.map((_, i) => score(this.odd([apart[0][i], apart[1][i]]))).sort((a, b) => a - b);
-    const at = UNDER * (ranked.length - 1), lo = Math.floor(at), hi = Math.min(lo + 1, ranked.length - 1);
-    this.limit = Math.max(ranked[lo] + (at - lo) * (ranked[hi] - ranked[lo]), 1e-6);
+    // few pictures: most of the pictures themselves, with room for one moved a little (as inspector.py)
+    const seen = all.map((_, i) => score(this.odd([apart[0][i], apart[1][i]])));
+    this.limit = Math.max(all.length > given ? Math.max(quantile(seen.slice(0, given), UNDER_FEW), quantile(seen, ROOM)) : quantile(seen, UNDER), 1e-6);
     this.banks = kept.map((v) => remember(v.flat()));
   }
   odd([a, b]) { const [[ma, sa], [mb, sb]] = this.norms; return a.map((v, i) => (v - ma) / sa + (b[i] - mb) / sb); }
@@ -104,6 +104,7 @@ export class Inspector {
   }
 }
 
+function quantile(v, q) { const s = v.slice().sort((a, b) => a - b), at = q * (s.length - 1), lo = Math.floor(at), hi = Math.min(lo + 1, s.length - 1); return s[lo] + (at - lo) * (s[hi] - s[lo]); }
 /* the mean of the oddest patches */
 function score(heat) { const k = Math.max(1, Math.round(heat.length * ODDEST)); return heat.slice().sort().slice(-k).reduce((a, b) => a + b, 0) / k; }
 function spread(v) { let m = 0; for (const x of v) m += x; m /= v.length; let s = 0; for (const x of v) s += (x - m) ** 2; return [m, Math.max(Math.sqrt(s / v.length), 1e-6)]; }

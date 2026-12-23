@@ -41,6 +41,9 @@ BANK = 15_000
 ODDEST = 0.003
 #: the limit is what this share of good pictures stay under, each seen against the others
 UNDER = 0.95
+#: with few pictures (so with moved copies): the share of the pictures themselves, and
+#: at least that share of all views, which keeps room for a product moved a little
+UNDER_FEW, ROOM = 0.9, 0.85
 #: good pictures are few or all alike (a webcam's): each is also seen moved a
 #: little, until there are about this many to learn from
 VIEWS = 48
@@ -291,7 +294,8 @@ class Inspector(PictureModel):
         keep = max(int(bank) // len(views), 1)          # as many patches from every picture
         kept, whole, total = [[], []], [], len(views)
         # the limit is set on up to 100 pictures: enough, and quick
-        judged = set(rng.permutation(total)[:100].tolist())
+        # (with copies the pictures themselves come first: the limit rests on them)
+        judged = set(range(min(total, 100)) if copies else rng.permutation(total)[:100].tolist())
         for i, (item, moved) in enumerate(views):
             img = self._read(item)
             seen = self._patches(_moved(img, self._pixels(img), rng) if moved else img)
@@ -308,7 +312,11 @@ class Inspector(PictureModel):
         self._norms = [[float(d.mean()), float(max(d.std(), 1e-6))] for d in apart]
         scores = np.array([_score(h) for h in sum(
             (d - mean) / std for d, (mean, std) in zip(apart, self._norms, strict=True))])
-        self.limit = float(max(np.quantile(scores, UNDER), 1e-6))
+        if copies:
+            limit = max(np.quantile(scores[:given], UNDER_FEW), np.quantile(scores, ROOM))
+        else:
+            limit = np.quantile(scores, UNDER)
+        self.limit = float(max(limit, 1e-6))
         self.info = {"kind": self.kind, "imgsz": self.imgsz, "shape": list(self.shape),
                      "limit": self.limit, "norms": self._norms,
                      "good": [round(float(s), 3) for s in sorted(scores)],

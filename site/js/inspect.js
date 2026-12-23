@@ -10,10 +10,10 @@ const T = {
     hello: "Show it good products. It finds the defects.", hello2: "No pictures of defects and no labels. Everything runs in this browser.",
     demo: "See it on a robot sensor", startCam: "Start with the webcam", camOn: "Turn on the webcam", camOff: "Stop the webcam", from: "Pictures from",
     f1: "Good products", f2: "Learn", f3: "Inspect",
-    say0: "Put a good product inside the dashed line, then press the shutter.", say1: "Move or turn it a little and take another.", say5: "Enough to learn from. Ten make it more accurate.", say10: "That is plenty. Press Learn.",
+    say0: "Put a good product inside the dashed line, then press the shutter.", say1: "Move or turn it a little and take another.", say5: "Enough to try. Ten or more are more accurate.", say10: "Press Learn. The more you take, the more accurate it gets.",
     sayAlike: "Almost the same picture as the last. Move the product a little first.", sayPics: "Drag a frame around the product: only the inside is learnt and inspected.", sayFew: "{0} more pictures of good products are needed.",
     sayLearn: "Learning what a good product looks like. Leave it as it is.", sayCam: "Put a product inside the frame.", sayTest: "Choose pictures to inspect, or turn on the webcam.",
-    shapes: ["Square", "Wide", "Tall", "Whole"], here: "Fill the dashed line with the product", shoot: "Take one (space bar)", auto: "One every 3 s", autoOn: "In {0} · stop", learn: "Learn", again: "Take them again",
+    shapes: ["Square", "Wide", "Tall", "Whole"], here: "Fill the dashed line with the product", shoot: "Take one (space bar)", auto: "One every 3 s", autoOn: "In {0} · stop", learn: "Learn", again: "Take more", isGood: "This one is good", isGoodDone: "Added to the good pictures; learning again.",
     s1: "Good products", s1Hint: "Only what is inside the frame. The product should fill about 80% of it.", goodPick: "Choose pictures", drop: "Remove", left: "about {0} s left",
     learnt: "Learnt {0} good pictures.", slow: "Without a GPU this browser looks at 280 px, so small flaws may be missed; Python and the lab look at 448.",
     s3: "Inspected pictures", testPick: "Inspect pictures", strict: "Strictness", strictHint: "Right: stops more. Left: lets more through.",
@@ -27,10 +27,10 @@ const T = {
     hello: "정상 제품만 보여 주면 불량을 찾습니다", hello2: "불량 사진도 라벨도 필요 없습니다. 모두 이 브라우저 안에서 실행됩니다.",
     demo: "로봇 센서 예시 보기", startCam: "웹캠으로 시작하기", camOn: "웹캠 켜기", camOff: "웹캠 끄기", from: "사진 넣기",
     f1: "정상 찍기", f2: "배우기", f3: "검사",
-    say0: "점선 안에 정상 제품을 놓고 셔터를 누르십시오.", say1: "조금 옮기거나 돌려 놓고 또 찍으십시오.", say5: "이제 배울 수 있습니다. 10장을 채우면 더 정확합니다.", say10: "충분합니다. 배우기를 누르십시오.",
+    say0: "점선 안에 정상 제품을 놓고 셔터를 누르십시오.", say1: "조금 옮기거나 돌려 놓고 또 찍으십시오.", say5: "시험해 볼 수 있습니다. 10장 이상이면 더 정확합니다.", say10: "배우기를 누르십시오. 더 찍을수록 정확해집니다.",
     sayAlike: "방금과 거의 같은 장면입니다. 제품을 조금 옮긴 뒤 찍으십시오.", sayPics: "제품만 들어오도록 끌어서 틀을 정하십시오. 틀 안쪽만 배우고 검사합니다.", sayFew: "정상 사진이 {0}장 더 필요합니다.",
     sayLearn: "정상 제품을 익히는 중입니다. 그대로 두십시오.", sayCam: "틀 안에 검사할 제품을 놓으십시오.", sayTest: "검사할 사진을 고르거나 웹캠을 켜십시오.",
-    shapes: ["정사각", "가로", "세로", "전체"], here: "점선을 채우도록 제품을 놓으십시오", shoot: "한 장 찍기 (스페이스바)", auto: "3초마다 자동", autoOn: "{0}초 뒤 · 멈추기", learn: "배우기", again: "정상 다시 찍기",
+    shapes: ["정사각", "가로", "세로", "전체"], here: "점선을 채우도록 제품을 놓으십시오", shoot: "한 장 찍기 (스페이스바)", auto: "3초마다 자동", autoOn: "{0}초 뒤 · 멈추기", learn: "배우기", again: "정상 더 찍기", isGood: "이건 정상입니다", isGoodDone: "정상 사진에 넣고 다시 배웁니다.",
     s1: "정상 제품", s1Hint: "틀 안쪽만 배웁니다. 제품이 틀의 80%쯤을 채워야 잘 찾습니다.", goodPick: "사진 고르기", drop: "빼기", left: "약 {0}초 남음",
     learnt: "정상 사진 {0}장을 배웠습니다.", slow: "이 브라우저는 GPU를 쓰지 못해 280px로 봅니다. 작은 흠집은 놓칠 수 있으며, 파이썬과 lab은 448px로 봅니다.",
     s3: "검사한 사진", testPick: "사진으로 검사", strict: "엄격함", strictHint: "오른쪽은 더 엄격하게, 왼쪽은 더 너그럽게 판정합니다.",
@@ -138,7 +138,7 @@ const judge = (r) => { const k = strict(); return { ...r, score: r.score * k, ok
 
 function verdict(r) {
   const v = $("verdict"); v.hidden = !r; if (!r) return;
-  v.className = `verdict ${r.ok ? "ok" : "ng"}`; v.children[0].textContent = t(r.ok ? "ok" : "ng"); v.children[1].textContent = t("score", r.score.toFixed(2));
+  $("isGood").hidden = r.ok; v.className = `verdict ${r.ok ? "ok" : "ng"}`; v.children[0].textContent = t(r.ok ? "ok" : "ng"); v.children[1].textContent = t("score", r.score.toFixed(2));
 }
 function show(src, r, area) { $("hello").hidden = true; $("out").hidden = false; if (r) drawInspection($("out"), src, r, area); else { const o = $("out"); o.width = src.width || src.videoWidth; o.height = src.height || src.videoHeight; o.getContext("2d").drawImage(src, 0, 0, o.width, o.height); } verdict(r); }
 
@@ -183,7 +183,7 @@ async function camera() {
   const v = $("vid"); v.srcObject = S.cam; await v.play(); if (!S.area && !S.learnt) setArea(frameOf(1, v.videoWidth, v.videoHeight)); draw();
   const mine = S.cam;
   while (S.cam === mine) {                             // what the camera sees, inspected once it has learnt
-    if (S.learnt && !S.busy) { const c = grab(v, 1280), r = judge(await S.tool.check(view(c))); if (S.cam !== mine) break; if (S.learnt) show(c, r, S.area || undefined); }
+    if (S.learnt && !S.busy) { const c = grab(v, 1280), r = judge(await S.tool.check(view(c))); if (S.cam !== mine) break; if (S.learnt) { S.frame = c; show(c, r, S.area || undefined); } }
     else if (v.videoWidth) { show(v, null); const a = S.drag || S.area; if (a) drawArea(a, !S.drag && !S.learning); }
     await new Promise(requestAnimationFrame);
   }
@@ -242,6 +242,8 @@ for (const n of ["pointerup", "pointercancel"]) $("out").addEventListener(n, () 
   if (a && a[2] - a[0] > .05 && a[3] - a[1] > .05) setArea(a); draw();
 });
 $("shapes").onclick = (e) => { const b = e.target.closest("[data-shape]"); if (!b || S.busy) return; const src = S.cam ? $("vid") : S.good.at(-1).c, r = SHAPES[b.dataset.shape]; setArea(frameOf(r, src.videoWidth || src.width, src.videoHeight || src.height)); draw(); };
+/* a good one called a defect: it joins the good ones, and what it learnt is brought up to date */
+$("isGood").onclick = () => { const c = S.cam ? S.frame : S.tests[S.at]?.c; if (!c || S.busy) return; addGood(c); S.learnt = 0; verdict(null); toast(t("isGoodDone")); learn(); };
 $("again").onclick = $("redo").onclick = () => { if (S.busy || !S.learnt) return; S.learnt = 0; S.alike = false; for (const x of S.tests) x.r = null; verdict(null); draw(); };
 $("strict").oninput = () => { $("strictV").textContent = strict().toFixed(2); draw(); };
 $("stage").addEventListener("dragover", (e) => { e.preventDefault(); $("stage").classList.add("over"); });

@@ -14,9 +14,34 @@ HERE="$PWD"
 PY=.venv/bin/python
 LOGS="$HOME/longrun"
 PIDS="$LOGS/ed-l.pids"
+TOKEN="$LOGS/ed-l.token"
 GPUS="$(nvidia-smi -L 2>/dev/null | grep -c '^GPU')"
 [ "$GPUS" -ge 1 ] || { echo "no NVIDIA GPU here (nvidia-smi lists none)"; exit 1; }
 if [ "$GPUS" -gt 1 ]; then ORDER=small; else ORDER=big; fi
+
+# this job's own token, if it was given one, before the machine's login
+if [ -s "$TOKEN" ]; then HF_TOKEN="$(cat "$TOKEN")"; export HF_TOKEN; fi
+
+# may the token write to the hub? (no answer from the network is no "no")
+may_write() {
+    $PY - <<'EOF'
+import sys
+
+sys.path.insert(0, "tools")
+from hub_publish import REPO
+from huggingface_hub import HfApi
+
+api = HfApi()
+try:
+    try:
+        api.auth_check(REPO, write=True)
+    except TypeError:                           # an older huggingface_hub
+        sys.exit(api.whoami()["name"] != REPO.split("/")[0])
+except Exception as exc:
+    status = getattr(getattr(exc, "response", None), "status_code", None)
+    sys.exit(status in (401, 403, 404) or "Token" in type(exc).__name__)
+EOF
+}
 
 setup() {
     for tool in wget unzip git; do
@@ -30,10 +55,18 @@ setup() {
     fi
     $PY -c "import sys, torch; sys.exit(not torch.cuda.is_available())" ||
         { echo "PyTorch does not see the GPU (its driver may be too old for this PyTorch)"; exit 1; }
-    if ! $PY -c "from huggingface_hub import whoami; whoami()" > /dev/null 2>&1; then
-        echo "a Hugging Face token that may write (it is asked for here, once):"
-        $PY -m huggingface_hub.cli.hf auth login || exit 1
+    may_write && return
+    if [ ! -t 0 ]; then                         # cron: train on, publishing is tried again later
+        echo "the Hugging Face token here may not write to the hub"
+        return
     fi
+    echo "the Hugging Face login here may not write to the hub. A token that may, for this"
+    echo "job only (kept in $TOKEN; the login of this machine stays as it is):"
+    read -rsp "token (not shown): " HF_TOKEN; echo
+    export HF_TOKEN
+    may_write || { echo "that token may not write to the hub either; nothing begun"; exit 1; }
+    mkdir -p "$LOGS"
+    (umask 077; printf '%s' "$HF_TOKEN" > "$TOKEN")
 }
 
 begin() {

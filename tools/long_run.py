@@ -334,10 +334,13 @@ HUB_L = ["coco", "construction-ppe", "taco", "pped", "gwhd", "loco", "boxes-on-b
          "quickdraw-det",
          # fire, smoke, falls; text in a picture; and the two with the most pictures
          "d-fire", "pyro-sdis", "caucafall", "coco-text", "textocr", "openimages", "izembek"]
-#: (published only above the ed-s on the hub, so ed-s's own step is not needed here)
-HUB_LARGE = [(f"hubl-{_k}-640", ["hub", _k, "640", "l"],
-              {"openimages": ["oi-data"], "coco": ["coco-data"], "coco-text": ["coco-data"],
-               "quickdraw-det": ["hub-quickdraw-det-data"]}.get(_k, [])) for _k in HUB_L]
+#: the data steps an ed-l needs before it
+HUB_L_NEEDS = {"openimages": ["oi-data"], "coco": ["coco-data"], "coco-text": ["coco-data"],
+               "lvis": ["coco-data"], "quickdraw-det": ["hub-quickdraw-det-data"],
+               "quickdraw-det-100": ["hub-quickdraw-det-100-data"]}
+#: those, then every other dataset of the hub (tools/ed_l_all.sh fills them in)
+HUB_LARGE = [(f"hubl-{_k}-640", ["hub", _k, "640", "l"], HUB_L_NEEDS.get(_k, []))
+             for _k in [*HUB_L, *(k for k in HUB_ORDER if k not in HUB_L)]]
 
 
 def _after_needs(steps: list, extra: list) -> list:
@@ -867,12 +870,79 @@ def _hub_schedule(key: str, train: Path) -> tuple[int, int]:
     return (100, 20) if n < 5000 else (50, 10) if n < 20000 else (30, 6)
 
 
+def _on_hub() -> dict:
+    """What easydetect-hub lists now: ``{"<dataset>/<model>": facts}``."""
+    import urllib.request
+
+    from hub_publish import REPO
+
+    url = f"https://huggingface.co/{REPO}/resolve/main/index.json"
+    for wait in (5, 20, 60, 180, 0):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as r:
+                return json.loads(r.read())
+        except OSError:
+            if not wait:
+                raise
+            time.sleep(wait)
+    return {}
+
+
+def ed_l_steps(root: Path, order: str, look: bool = False) -> list[str]:
+    """The ed-l steps of the datasets with no ed-l on the hub, by picture count:
+    ``small`` first or ``big`` first, so that two machines meet in the middle.
+    ``small`` leaves out the two biggest, which would take it days. One trained
+    here before but kept off the hub for its score is published as it is.
+    ``look``: only what they are, nothing marked."""
+    listed, state = _on_hub(), root / "state"
+    state.mkdir(parents=True, exist_ok=True)
+    left = []
+    for key in HUB_ORDER:
+        done = state / f"hubl-{key}-640.done"
+        if f"{key}/ed-l-640" in listed:
+            if not look:
+                done.touch()
+            continue
+        run = root / "hub" / f"{key}-l640"
+        if done.exists() and not look:
+            if (run / "weights" / "best.pt").exists():
+                (run / "finished").touch()
+            done.unlink()
+        if order == "small" and key in ("openimages", "izembek"):
+            continue
+        facts = listed.get(f"{key}/ed-s-640", {})
+        left.append(((facts.get("pictures") or {}).get("train") or 0, key))
+    left.sort(reverse=order == "big")
+    out = []
+    for _, key in left:
+        out += [n for n in HUB_L_NEEDS.get(key, []) if n not in out] + [f"hubl-{key}-640"]
+    return out
+
+
+def _batch(run: Path, variant: str) -> int:
+    """Pictures a step: what fits a 32 GB GPU, three quarters of it on 24 GB, and
+    half of what it was when this run has been out of memory (step_hub)."""
+    if (run.parent / f"{run.name}.batch").exists():
+        return int((run.parent / f"{run.name}.batch").read_text())
+    import torch
+
+    most = VARIANTS.get(variant, 8)
+    if torch.cuda.is_available() and torch.cuda.get_device_properties(0).total_memory < 28e9:
+        return max(most * 3 // 4, 1)
+    return most
+
+
 def step_hub(root: Path, args, key: str, size: str, variant: str = "s") -> None:
     """ed-s (or ``variant``: "l" for ed-l) on one dataset at one size, then into
     easydetect-hub with its licence."""
+    import torch
+
     from easydetect import Detector, downloads
 
     size = int(size)
+    if variant != "s" and f"{key}/ed-{variant}-{size}" in _on_hub():
+        print(f"{key}/ed-{variant}-{size}: on the hub already (another machine's)", flush=True)
+        return
     if key == "coco":                     # trained already: the package's and Pibo's
         coco_yaml = Path(args.coco).expanduser() / "data.yaml"
         if variant != "s":
@@ -903,11 +973,18 @@ def step_hub(root: Path, args, key: str, size: str, variant: str = "s") -> None:
         queries = 100 if size <= 320 else None
         start = (downloads.download_sized_checkpoint(f"ed-{variant}", size, queries)
                  or f"ed-{variant}")
-        batch = VARIANTS.get(variant, 8)
-        best = Path(Detector(str(start)).train(
-            data=str(train), epochs=epochs, imgsz=size, batch=batch,
-            workers=args.workers, project=str(project), name=name, resume=resume,
-            patience=patience, queries=queries))
+        batch = _batch(run, variant)
+        try:
+            best = Path(Detector(str(start)).train(
+                data=str(train), epochs=epochs, imgsz=size, batch=batch,
+                workers=args.workers, project=str(project), name=name, resume=resume,
+                patience=patience, queries=queries))
+        except torch.cuda.OutOfMemoryError:
+            if batch > 1:                       # from the start, so its learning rate fits
+                (project / f"{name}.batch").write_text(str(batch // 2))
+                shutil.rmtree(run, ignore_errors=True)
+                print(f"{name}: out of memory at batch {batch}; next try {batch // 2}", flush=True)
+            raise
         # still improving when the schedule ran out (the best in its last tenth,
         # no early stop): once more, half as long again; best.pt only improves
         done = json.loads((run / "summary.json").read_text()) \
@@ -925,8 +1002,10 @@ def step_hub(root: Path, args, key: str, size: str, variant: str = "s") -> None:
         (run / "finished").touch()          # a publishing that fails is tried again by itself
     _run([PY, "-u", str(HERE / "hub_publish.py"), "--weights", str(best), "--data", str(train),
           "--dataset", key, "--size", str(size), "--stage", str(root / "hub-stage"),
-          *(["--score-data", str(scored)] if scored else []),
-          *(["--beat", f"ed-s-{size}"] if variant != "s" else [])])
+          *(["--score-data", str(scored)] if scored else [])])
+    if variant != "s":          # best.pt stays; what only a resume or the upload needed goes (1 GB)
+        (run / "weights" / "last.pt").unlink(missing_ok=True)
+        shutil.rmtree(root / "hub-stage" / key / f"ed-{variant}-{size}", ignore_errors=True)
 
 
 def _hub_weights(root: Path, args, key: str, size: int) -> tuple[Path, Path, Path | None]:
@@ -1297,6 +1376,12 @@ def main():
     parser.add_argument("--parallel", type=int, default=1,
                         help="hub datasets trained at once on the GPU (default one; 2 lets small "
                              "ones share it)")
+    parser.add_argument("--all-ed-l", choices=("small", "big"),
+                        help="instead of --only: the ed-l of every hub dataset without one, "
+                             "those with the fewest (or the most) pictures first")
+    parser.add_argument("--worker", help="one of several long_runs sharing the steps of one "
+                        "--root, a GPU each (CUDA_VISIBLE_DEVICES): each takes the next step "
+                        "nobody has")
     parser.add_argument("--status", action="store_true")
     parser.add_argument("--wait-lock", action="store_true",
                         help="queue behind whatever holds <root>/.lock (another long_run, or "
@@ -1307,7 +1392,10 @@ def main():
     args = parser.parse_args()
     root = Path(args.root).expanduser().resolve()
     if args.left:
-        only = args.only or []
+        only = (ed_l_steps(root, args.all_ed_l, look=True) if args.all_ed_l else args.only) or []
+        if args.all_ed_l:
+            print(sum(n.startswith("hubl-") for n in only))
+            return
         names = [n for n, _, _ in known_steps() if not only or any(
             n == o or (o.endswith("*") and n.startswith(o[:-1])) for o in only)]
         print(sum(not (root / "state" / f"{n}.done").exists() for n in names))
@@ -1375,7 +1463,7 @@ def main():
         print((root / "REPORT.md").read_text())
         return
 
-    lock = open(root / ".lock", "w")
+    lock = open(root / (f".lock-{args.worker}" if args.worker else ".lock"), "w")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
@@ -1388,6 +1476,12 @@ def main():
 
     state = root / "state"
     state.mkdir(exist_ok=True)
+    if args.all_ed_l:                               # as the hub is now, after any wait
+        args.only = ed_l_steps(root, args.all_ed_l)
+        if not args.only:
+            print("every dataset on the hub has its ed-l")
+            return
+
     def wanted(name: str, only) -> bool:      # 'hub-*' names every hub step
         return any(name == o or (o.endswith("*") and name.startswith(o[:-1])) for o in only)
 
@@ -1420,6 +1514,15 @@ def main():
     noted = threading.Lock()                      # REPORT.md, one writer at a time
 
     def attempt(name: str, what: list[str]) -> None:
+        with open(state / f"{name}.lock", "w") as mine:
+            try:
+                fcntl.flock(mine, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:                 # another worker has it
+                return
+            if not (state / f"{name}.done").exists():
+                tries(name, what)
+
+    def tries(name: str, what: list[str]) -> None:
         done, failed = state / f"{name}.done", state / f"{name}.failed"
         for try_no in range(1, args.tries + 1):
             print(f"{time.strftime('%m-%d %H:%M')} {name} (try {try_no}), "

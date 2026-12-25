@@ -37,9 +37,11 @@ from __future__ import annotations
 import argparse
 import contextlib
 import json
+import random
 import re
 import shutil
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -904,7 +906,7 @@ def front_readme(index: dict, repo: str = REPO) -> str:
         "| `model.json` | classes, size, score, dataset licence |", "",
         "## Models", "",
         "mAP50-95 on each dataset's own val split, COCO's way; in brackets the 8-bit",
-        "file. ed-l 640 is there for the datasets where it scores above ed-s (for a GPU).", "",
+        "file. ed-l 640 is larger, for a GPU: compare the scores on the dataset's page.", "",
         f"{datasets} datasets: {contents}", "", *tables,
         "\\* more terms on the dataset's page (the pictures' own licences).", "", *others,
         "## Licence", "",
@@ -1388,7 +1390,7 @@ def main() -> int:
     print(json.dumps({k: v for k, v in info.items() if k != "classes"}, ensure_ascii=False))
 
     from huggingface_hub import CommitOperationAdd, HfApi, hf_hub_download
-    from huggingface_hub.utils import EntryNotFoundError
+    from huggingface_hub.utils import EntryNotFoundError, HfHubHTTPError
 
     api = HfApi()
     if args.beat:
@@ -1408,9 +1410,12 @@ def main() -> int:
                           commit_message=f"{key}")
     # the list and the front page: one publisher at a time, or two at once
     # would each write the list without the other's model
-    with _publishing(stage):
+    # (on this machine; another machine's commit in between is noticed by the
+    # hub, which refuses ours, and the list is read again)
+    def list_it() -> bool:
+        head = None if args.dry_run else api.repo_info(args.repo).sha
         try:
-            index = json.loads(Path(hf_hub_download(args.repo, "index.json",
+            index = json.loads(Path(hf_hub_download(args.repo, "index.json", revision=head,
                                                     force_download=True)).read_text())
         except EntryNotFoundError:
             index = {}
@@ -1426,12 +1431,30 @@ def main() -> int:
         (stage / args.dataset / "README.md").write_text(dataset_readme(args.dataset, index))
         if args.dry_run:
             print(f"built {folder} (not uploaded)")
-            return 0
+            return True
         shutil.copyfile(HERE / "hub_config.json", stage / "config.json")
         ops = [CommitOperationAdd(name, str(stage / name)) for name in
                ("index.json", "README.md", "config.json", f"{args.dataset}/README.md",
                 *([f"{args.dataset}/thumb.jpg"] if own_thumb else []))]
-        api.create_commit(args.repo, ops, commit_message=f"{key}: list and pages")
+        try:
+            api.create_commit(args.repo, ops, commit_message=f"{key}: list and pages",
+                              parent_commit=head)
+        except HfHubHTTPError as exc:
+            if getattr(exc.response, "status_code", None) not in (409, 412):
+                raise
+            print("the hub's list changed meanwhile; reading it again", flush=True)
+            return False
+        return True
+
+    with _publishing(stage):
+        for _ in range(20):
+            if list_it():
+                break
+            time.sleep(random.uniform(2, 15))
+        else:
+            raise SystemExit(f"{key}: uploaded, but the list kept changing; run it again")
+    if args.dry_run:
+        return 0
     print(f"https://huggingface.co/{args.repo}/tree/main/{key}")
     return 0
 

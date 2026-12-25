@@ -15,7 +15,7 @@ STATE="$LOGS/state"
 OI="$HOME/datasets/openimages"
 COCO="$HOME/datasets/coco"
 
-# ed-l at 640 px for the hub, published where it beats the ed-s there; the short ones
+# ed-l at 640 px for the hub; the short ones
 # first, then Open Images (three days or so) while its download runs beside them
 STEPS="hubl-d-fire-640 hubl-pyro-sdis-640 hubl-caucafall-640 coco-data hubl-coco-text-640
        hubl-textocr-640 oi-data hubl-openimages-640 hubl-izembek-640"
@@ -84,6 +84,9 @@ main() {
 
     # behind whatever holds ~/longrun/.lock (another training)
     $PY -u tools/long_run.py --wait-lock --stall 43200 --only $STEPS >> "$LOGS/hub-large.out" 2>&1
+    # then the ed-l of every other dataset, most pictures first (another machine
+    # may be coming the other way: tools/ed_l_all.sh)
+    $PY -u tools/long_run.py --wait-lock --stall 43200 --all-ed-l big >> "$LOGS/ed-l.out" 2>&1
 
     echo "===== $(date '+%F %T') boot queue done" >> "$LOGS/boot-queue.log"
 }

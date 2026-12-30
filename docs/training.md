@@ -210,6 +210,28 @@ the model has time to learn from harder pictures; on a short fine-tune that
 time is not there. Try them for long runs on a large dataset of your own, and
 compare against a run without.
 
+### Few pictures and a large model: train it more than once
+
+With a few hundred pictures the same training lands somewhere else each time.
+`ed-l` at 640 px was trained again on seven of the hub's datasets where it had
+scored below `ed-s`, six of them with fewer than 400 pictures, three ways each
+(`tools/ed_l_retry.py`); mAP50-95 on the pictures the best epoch is picked on:
+
+| dataset | pictures | again, `seed=1` | `freeze="backbone"` | `mixup=0.3` |
+| --- | --- | --- | --- | --- |
+| cotton | 367 | **0.327** | 0.311 | 0.287 |
+| sssod | 310 | 0.644 | 0.629 | **0.681** |
+| urine-analysis1 | 349 | 0.517 | 0.508 | **0.526** |
+| tweeter-posts | 87 | 1.000 | 1.000 | 1.000 |
+| axial-mri | 253 | **0.757** | 0.732 | 0.749 |
+| gauge | 158 | 0.419 | 0.423 | **0.437** |
+| gynecology-mri | 2122 | 0.090 | 0.074 | **0.118** |
+
+No recipe won everywhere. Keeping the best of the three raised the score on the
+test pictures on six of the seven, by 0.01 to 0.13. So try `seed=1` and
+`mixup=0.3` beside the default and keep the best on your validation pictures;
+and try `ed-s` too, which still scored higher on four of the seven.
+
 ## Early stopping
 
 `patience=50` stops a run once mAP has not improved for that many epochs and

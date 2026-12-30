@@ -833,7 +833,7 @@ def front_readme(index: dict, repo: str = REPO) -> str:
                                                         for k in index) else ".")]
           if any(k.startswith("quickdraw-det-100/") for k in index) else []),
         "- **The size you need.** 320 px with an 8-bit file for small devices, 640 px for",
-        "  accuracy, and ed-l 640 for a GPU where it scores higher than ed-s.",
+        "  accuracy, and the larger ed-l 640 for a GPU.",
         f"- **{datasets} datasets, {len(order)} kinds of work:** "
         f"{', '.join(c.lower() for c in order)}.",
         "- **Scores you can trust.** Each model is scored on its dataset's own validation "
@@ -964,7 +964,9 @@ def usage(dataset: str, models: dict) -> list[str]:
     best detector first, with a link to try it in the browser."""
     names = {k.split("/", 1)[1]: m for k, m in models.items()}
     have = lambda n: n in names  # noqa: E731
-    big = "ed-l-640" if have("ed-l-640") else "ed-s-640" if have("ed-s-640") else None
+    # ed-s where the larger ed-l does not score higher
+    big = max((n for n in ("ed-s-640", "ed-l-640") if have(n)),
+              key=lambda n: names[n].get("score") or 0, default=None)
     code = ["```bash", "pip install -U easydetect        # no PyTorch needed", "```", "",
             "```python"]
     if big or have("ed-s-320"):

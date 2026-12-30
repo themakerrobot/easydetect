@@ -690,6 +690,30 @@ def short_license(text: str) -> str:
     return head if head == text.strip() else head + " *"
 
 
+def _overview(index: dict) -> list[str]:
+    """The front page's count of what there is: a row a task, a column a model size."""
+    does = {"detect": "**Find** things (boxes)", "segment": "**Outline** them (masks)",
+            "pose": "**Keypoints**", "classify": "**Name** what a picture shows"}
+    rows = []
+    for task, what in does.items():
+        mine = {k: m for k, m in index.items() if m.get("task", "detect") == task}
+        if not mine:
+            continue
+        cells = []
+        for model in ("ed-s", "ed-l"):
+            sizes = {}
+            for m in mine.values():
+                if m.get("model", "ed-s") == model:
+                    sizes[m["imgsz"]] = sizes.get(m["imgsz"], 0) + 1
+            cells.append(", ".join(f"{n} at {px}&nbsp;px" for px, n in sorted(sizes.items()))
+                         or "—")
+        rows.append(f"| {what} | {len(_by_dataset(mine))} | {' | '.join(cells)} | {len(mine)} |")
+    return ["| what it does | datasets | ed-s: any computer | ed-l: larger, for a GPU | models |",
+            "| --- | --- | --- | --- | --- |", *rows,
+            f"| all | {len(_by_dataset(index))} | | | {len(index)} |", "",
+            "One dataset can have several of these."]
+
+
 def front_readme(index: dict, repo: str = REPO) -> str:
     sys.path.insert(0, str(HERE))
     from hub_datasets import CATEGORIES, category
@@ -758,16 +782,10 @@ def front_readme(index: dict, repo: str = REPO) -> str:
     big = [k for k in sorted(index) if k.endswith("-640")]
     example = next((k for k in big if k.startswith("taco/")), (big or sorted(index))[0])
     small = next((k for k in sorted(index) if k.endswith("-320")), example)
-    # every model file set counts, by kind, as the web page counts them
+    # every model file set counts, as the web page counts them
     datasets = len(_by_dataset(index))
     models = len(index)
-    kinds = {}
-    for m in index.values():
-        kind = (f"{m.get('model', 'ed-s')} {m['imgsz']} classifiers"
-                if m.get("task") == "classify" else f"{m.get('model', 'ed-s')} {m['imgsz']}")
-        kinds[kind] = kinds.get(kind, 0) + 1
-    split = " · ".join(f"{k}: {kinds[k]}" for k in sorted(
-        kinds, key=lambda k: ("classifiers" in k, "ed-l" in k, k)))
+    overview = _overview(index)
     by_task = {}
     for k, m in index.items():
         by_task.setdefault(m.get("task", "detect"), set()).add(k.split("/", 1)[0])
@@ -802,7 +820,7 @@ def front_readme(index: dict, repo: str = REPO) -> str:
         "<div align=\"center\">", "",
         "# easydetect hub", "",
         f"### {models} ready-to-run vision models for {datasets} public datasets", "",
-        f"{split}", "",
+        *overview, "",
         "**Find objects, outline them, place keypoints, name what a picture shows: "
         "on a laptop CPU,**  ",
         "**an Intel NPU or a Raspberry Pi. No PyTorch, no GPU, one file.**", "",

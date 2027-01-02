@@ -95,11 +95,18 @@ def fetch(name: str, root: Path) -> Path:
         splits[split] = min(found, key=lambda p: len(p.parts))
     # the folder above images/<split> or <split>/images: labels sit beside it
     common = splits["train"].parent.parent
+    # the names the download itself gives its class numbers, where it has them:
+    # construction-ppe was rebuilt in November 2026 with other classes in another order
+    names, own = dict(enumerate(DATASETS[name])), common / "data.yaml"
+    if own.is_file():
+        given = (yaml.safe_load(own.read_text(encoding="utf-8")) or {}).get("names")
+        if given:
+            names = given if isinstance(given, dict) else dict(enumerate(given))
     data = folder / "bench.yaml"
     data.write_text(yaml.safe_dump({"path": str(common.resolve()),
                                     "train": str(splits["train"].relative_to(common)),
                                     "val": str(splits["val"].relative_to(common)),
-                                    "names": dict(enumerate(DATASETS[name]))}))
+                                    "names": names}))
     return data
 
 
